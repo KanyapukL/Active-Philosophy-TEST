@@ -468,34 +468,6 @@
                 <input id="rec-our-cycle" class="form-control" type="number" min="0" step="any" placeholder="เช่น 5.2" />
               </div>
             </div>
-            <details id="rec-regrind-details" class="regrind-panel">
-              <summary>🔄 ค่าลับคม &amp; อายุทูลเพิ่มจากการ Regrind (ครั้งที่ 1, 2, 3 — ถ้ามี)</summary>
-              <div class="regrind-grid">
-                <div></div>
-                <div class="regrind-grid-head">ค่าลับคมลูกค้า (฿)</div>
-                <div class="regrind-grid-head">Life เพิ่มลูกค้า</div>
-                <div class="regrind-grid-head" style="color:#0284c7;">ค่าลับคมเรา (฿)</div>
-                <div class="regrind-grid-head" style="color:#0284c7;">Life เพิ่มเรา</div>
-
-                <div class="regrind-round-lbl">Regrind #1</div>
-                <input id="rec-cust-r1-cost" class="form-control" type="number" min="0" step="any" placeholder="0" />
-                <input id="rec-cust-r1-life" class="form-control" type="number" min="0" step="any" placeholder="0" />
-                <input id="rec-our-r1-cost" class="form-control" type="number" min="0" step="any" placeholder="เช่น 250" />
-                <input id="rec-our-r1-life" class="form-control" type="number" min="0" step="any" placeholder="เช่น 1000" />
-
-                <div class="regrind-round-lbl">Regrind #2</div>
-                <input id="rec-cust-r2-cost" class="form-control" type="number" min="0" step="any" placeholder="0" />
-                <input id="rec-cust-r2-life" class="form-control" type="number" min="0" step="any" placeholder="0" />
-                <input id="rec-our-r2-cost" class="form-control" type="number" min="0" step="any" placeholder="เช่น 250" />
-                <input id="rec-our-r2-life" class="form-control" type="number" min="0" step="any" placeholder="เช่น 900" />
-
-                <div class="regrind-round-lbl">Regrind #3</div>
-                <input id="rec-cust-r3-cost" class="form-control" type="number" min="0" step="any" placeholder="0" />
-                <input id="rec-cust-r3-life" class="form-control" type="number" min="0" step="any" placeholder="0" />
-                <input id="rec-our-r3-cost" class="form-control" type="number" min="0" step="any" placeholder="เช่น 250" />
-                <input id="rec-our-r3-life" class="form-control" type="number" min="0" step="any" placeholder="เช่น 800" />
-              </div>
-            </details>
             <div id="rec-cost-preview" style="font-size:12.5px;color:#0c2340;margin-top:6px;"></div>
           </div>
 
@@ -562,7 +534,7 @@
 
   <!-- ==================== DEDICATED COST & TIME DOWN CALCULATOR MODAL ==================== -->
   <div id="cost-modal" class="modal-backdrop hidden">
-    <div class="modal-panel" style="max-width:660px;">
+    <div class="modal-panel" style="max-width:560px;">
       <div class="modal-header">
         <h3 data-i18n="costModalTitle">ใส่ราคา &amp; คำนวณ Cost / Time Down</h3>
         <button type="button" class="btn btn-ghost btn-icon" data-close-modal="cost-modal">✕</button>
@@ -598,35 +570,6 @@
             <label for="cost-monthly-vol">ปริมาณงานต่อเดือน (จำนวนรู หรือ ชิ้น/เดือน)</label>
             <input id="cost-monthly-vol" class="form-control" type="number" min="0" step="any" placeholder="เช่น 12000" />
           </div>
-
-          <details id="cost-regrind-details" class="regrind-panel" open>
-            <summary>🔄 ลับคมซ้ำ Regrind ครั้งที่ 1, 2, 3 (Drill Regrind Cost &amp; Extra Life)</summary>
-            <div class="regrind-grid">
-              <div></div>
-              <div class="regrind-grid-head">ค่าลับคมลูกค้า (฿)</div>
-              <div class="regrind-grid-head">Life เพิ่มลูกค้า</div>
-              <div class="regrind-grid-head" style="color:#0284c7;">ค่าลับคมเรา (฿)</div>
-              <div class="regrind-grid-head" style="color:#0284c7;">Life เพิ่มเรา</div>
-
-              <div class="regrind-round-lbl">Regrind #1</div>
-              <input id="cost-cust-r1-cost" class="form-control" type="number" min="0" step="any" placeholder="0" />
-              <input id="cost-cust-r1-life" class="form-control" type="number" min="0" step="any" placeholder="0" />
-              <input id="cost-our-r1-cost" class="form-control" type="number" min="0" step="any" placeholder="เช่น 250" />
-              <input id="cost-our-r1-life" class="form-control" type="number" min="0" step="any" placeholder="เช่น 1000" />
-
-              <div class="regrind-round-lbl">Regrind #2</div>
-              <input id="cost-cust-r2-cost" class="form-control" type="number" min="0" step="any" placeholder="0" />
-              <input id="cost-cust-r2-life" class="form-control" type="number" min="0" step="any" placeholder="0" />
-              <input id="cost-our-r2-cost" class="form-control" type="number" min="0" step="any" placeholder="เช่น 250" />
-              <input id="cost-our-r2-life" class="form-control" type="number" min="0" step="any" placeholder="เช่น 900" />
-
-              <div class="regrind-round-lbl">Regrind #3</div>
-              <input id="cost-cust-r3-cost" class="form-control" type="number" min="0" step="any" placeholder="0" />
-              <input id="cost-cust-r3-life" class="form-control" type="number" min="0" step="any" placeholder="0" />
-              <input id="cost-our-r3-cost" class="form-control" type="number" min="0" step="any" placeholder="เช่น 250" />
-              <input id="cost-our-r3-life" class="form-control" type="number" min="0" step="any" placeholder="เช่น 800" />
-            </div>
-          </details>
 
           <div id="cost-live-result" class="cost-box"></div>
         </div>

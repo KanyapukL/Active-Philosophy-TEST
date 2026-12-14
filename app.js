@@ -1025,151 +1025,23 @@
     }).join('');
   }
 
-  var REGRIND_INPUT_PAIRS = [
-    ['custRegrind1Cost', 'cust-r1-cost'],
-    ['custRegrind1Life', 'cust-r1-life'],
-    ['custRegrind2Cost', 'cust-r2-cost'],
-    ['custRegrind2Life', 'cust-r2-life'],
-    ['custRegrind3Cost', 'cust-r3-cost'],
-    ['custRegrind3Life', 'cust-r3-life'],
-    ['ourRegrind1Cost', 'our-r1-cost'],
-    ['ourRegrind1Life', 'our-r1-life'],
-    ['ourRegrind2Cost', 'our-r2-cost'],
-    ['ourRegrind2Life', 'our-r2-life'],
-    ['ourRegrind3Cost', 'our-r3-cost'],
-    ['ourRegrind3Life', 'our-r3-life']
-  ];
-
-  function collectRegrindInputs(prefix) {
-    var out = {};
-    REGRIND_INPUT_PAIRS.forEach(function (pair) {
-      var el = $(prefix + '-' + pair[1]);
-      out[pair[0]] = el ? el.value : '';
-    });
-    return out;
-  }
-
-  function assignRegrindInputs(prefix, rec) {
-    var hasAny = false;
-    REGRIND_INPUT_PAIRS.forEach(function (pair) {
-      var val = rec && Number(rec[pair[0]] || 0) > 0 ? rec[pair[0]] : '';
-      if (val) hasAny = true;
-      var el = $(prefix + '-' + pair[1]);
-      if (el) el.value = val;
-    });
-    return hasAny;
-  }
-
-  function mergeObjects(baseObj, extraObj) {
-    var res = {};
-    Object.keys(baseObj || {}).forEach(function (k) { res[k] = baseObj[k]; });
-    Object.keys(extraObj || {}).forEach(function (k) { res[k] = extraObj[k]; });
-    return res;
-  }
-
-  function buildRegrindBreakdownHtml(rec, en) {
-    var ct = Store.getCostTimeAssessment(rec);
-    if (!ct.hasRegrind) return '';
-    var unit = escHtml(rec.toolLifeUnit || 'holes');
-    var rows = [
-      {
-        label: en ? 'New Tool' : 'ทูลใหม่ (New)',
-        cCost: Number(rec.customerToolPrice || 0),
-        cLife: Number(rec.customerToolLife || 0),
-        oCost: Number(rec.ourToolPrice || 0),
-        oLife: Number(rec.achievedToolLife || 0)
-      }
-    ];
-    [1, 2, 3].forEach(function (n) {
-      var cc = Number(rec['custRegrind' + n + 'Cost'] || 0);
-      var cl = Number(rec['custRegrind' + n + 'Life'] || 0);
-      var oc = Number(rec['ourRegrind' + n + 'Cost'] || 0);
-      var ol = Number(rec['ourRegrind' + n + 'Life'] || 0);
-      if (cc > 0 || cl > 0 || oc > 0 || ol > 0) {
-        rows.push({
-          label: 'Regrind #' + n,
-          cCost: cc,
-          cLife: cl,
-          oCost: oc,
-          oLife: ol
-        });
-      }
-    });
-    return (
-      '<div style="margin-top:8px;overflow-x:auto;">' +
-        '<table style="width:100%;border-collapse:collapse;font-size:11.5px;background:#fff;border:1px solid #bae6fd;border-radius:6px;">' +
-          '<thead>' +
-            '<tr style="background:#e0f2fe;color:#0369a1;">' +
-              '<th style="padding:5px 7px;text-align:left;">' + (en ? 'Stage' : 'รอบการใช้งาน') + '</th>' +
-              '<th style="padding:5px 7px;text-align:right;">' + (en ? 'Cust Cost' : 'ต้นทุนลูกค้า') + '</th>' +
-              '<th style="padding:5px 7px;text-align:right;">' + (en ? 'Cust Life' : 'อายุทูลลูกค้า') + '</th>' +
-              '<th style="padding:5px 7px;text-align:right;">' + (en ? 'Our Cost' : 'ต้นทุนเรา') + '</th>' +
-              '<th style="padding:5px 7px;text-align:right;">' + (en ? 'Our Life' : 'อายุทูลเรา') + '</th>' +
-            '</tr>' +
-          '</thead>' +
-          '<tbody>' +
-            rows.map(function (r) {
-              return (
-                '<tr style="border-top:1px solid #e2e8f0;">' +
-                  '<td style="padding:4px 7px;font-weight:600;">' + escHtml(r.label) + '</td>' +
-                  '<td style="padding:4px 7px;text-align:right;">' + (r.cCost > 0 ? '฿' + formatNum(r.cCost) : '-') + '</td>' +
-                  '<td style="padding:4px 7px;text-align:right;">' + (r.cLife > 0 ? formatNum(r.cLife) + ' ' + unit : '-') + '</td>' +
-                  '<td style="padding:4px 7px;text-align:right;color:#0369a1;font-weight:600;">' + (r.oCost > 0 ? '฿' + formatNum(r.oCost) : '-') + '</td>' +
-                  '<td style="padding:4px 7px;text-align:right;color:#0369a1;font-weight:600;">' + (r.oLife > 0 ? formatNum(r.oLife) + ' ' + unit : '-') + '</td>' +
-                '</tr>'
-              );
-            }).join('') +
-            '<tr style="border-top:2px solid #7dd3fc;background:#f0f9ff;font-weight:700;">' +
-              '<td style="padding:5px 7px;">' + (en ? 'Total Lifecycle' : 'รวมตลอดอายุใช้งาน') + '</td>' +
-              '<td style="padding:5px 7px;text-align:right;">฿' + formatNum(ct.custTotalCost) + '</td>' +
-              '<td style="padding:5px 7px;text-align:right;">' + formatNum(ct.custTotalLife) + ' ' + unit + '</td>' +
-              '<td style="padding:5px 7px;text-align:right;color:#047857;">฿' + formatNum(ct.ourTotalCost) + '</td>' +
-              '<td style="padding:5px 7px;text-align:right;color:#047857;">' + formatNum(ct.ourTotalLife) + ' ' + unit + '</td>' +
-            '</tr>' +
-          '</tbody>' +
-        '</table>' +
-      '</div>'
-    );
-  }
-
   /* ---------- Cost & Time Down HTML Builder ---------- */
   function buildCostSummaryHtml(rec) {
     var ct = Store.getCostTimeAssessment(rec);
     var en = isEn();
     var lines = [];
-    var unit = escHtml(rec.toolLifeUnit || 'hole');
 
     if (ct.hasPriceData) {
       var saveCls = ct.costDownPct >= 0 ? 'cost-save' : 'cost-warn';
       var sign = ct.costDownPct >= 0 ? '-' : '+';
-      var regrindTag = ct.hasRegrind
-        ? ' <span class="regrind-badge">🔄 ' +
-            (en
-              ? 'Incl. Regrind (Our ' + ct.ourRegrindCount + 'x · Cust ' + ct.custRegrindCount + 'x)'
-              : 'รวม Regrind (เรา ' + ct.ourRegrindCount + ' ครั้ง · ลูกค้า ' + ct.custRegrindCount + ' ครั้ง)') +
-          '</span>'
-        : '';
       lines.push(
         '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:6px;">' +
-          '<span>' + escHtml(t('costPerUnitLabel')) + regrindTag + ': <b>฿' + ct.custCostPerUnit.toFixed(2) + ' → ฿' + ct.ourCostPerUnit.toFixed(2) + '</b> / ' + unit + '</span>' +
+          '<span>' + escHtml(t('costPerUnitLabel')) + ': <b>฿' + ct.custCostPerUnit.toFixed(2) + ' → ฿' + ct.ourCostPerUnit.toFixed(2) + '</b> / ' + escHtml(rec.toolLifeUnit || 'hole') + '</span>' +
           '<span class="cost-pill ' + saveCls + '">Cost Down ' + sign + Math.abs(ct.costDownPct) + '%</span>' +
         '</div>' +
-        (ct.hasRegrind
-          ? '<div style="font-size:12px;color:#0369a1;margin-bottom:5px;">' +
-              (en ? 'Lifecycle Total: ' : 'ต้นทุน/อายุรวมตลอดการใช้งาน: ') +
-              '<b>฿' + formatNum(ct.custTotalCost) + '</b> (' + formatNum(ct.custTotalLife) + ' ' + unit + ') → ' +
-              '<b>฿' + formatNum(ct.ourTotalCost) + '</b> (' + formatNum(ct.ourTotalLife) + ' ' + unit + ')' +
-              (ct.newOnlyHasPrice
-                ? ' · <span style="color:#486581;">' + (en ? 'New Only: ' : 'ทูลใหม่ล้วน: ') + '฿' + ct.newOnlyCustCostPerUnit.toFixed(2) + ' → ฿' + ct.newOnlyOurCostPerUnit.toFixed(2) + ' (' + (ct.newOnlyCostDownPct >= 0 ? '-' : '+') + Math.abs(ct.newOnlyCostDownPct) + '%)</span>'
-                : '') +
-            '</div>'
-          : '') +
         '<div style="font-size:12.5px;color:#334e68;margin-bottom:6px;">' +
           escHtml(t('moneySavedLabel')) + ': ' +
-          '<b>฿' + formatNum(ct.moneySavedPerLife) + '</b> ' +
-          (ct.hasRegrind
-            ? (en ? 'per lifecycle (incl. regrind)' : '/ 1 รอบทูลรวม Regrind')
-            : (en ? 'per tool life' : '/ 1 อายุทูล')) +
+          '<b>฿' + formatNum(ct.moneySavedPerLife) + '</b> ' + (en ? 'per tool life' : '/ 1 อายุทูล') +
           (ct.monthlyVolume > 0 ? ' · <b style="color:#047857;">฿' + formatNum(ct.moneySavedPerMonth) + (en ? '/month' : '/เดือน') + '</b>' : '') +
         '</div>'
       );
@@ -1198,7 +1070,7 @@
 
   /* ---------- Modals & Drawer ---------- */
   function updateModalToolLifeAndCostPreview() {
-    var fakeRec = mergeObjects({
+    var fakeRec = {
       customerToolLife: $('rec-cust-toollife').value,
       achievedToolLife: $('rec-ach-toollife').value,
       toolLifeUnit: $('rec-tl-unit').value,
@@ -1208,7 +1080,7 @@
       ourCycleTimeSec: $('rec-our-cycle').value,
       monthlyVolume: $('rec-monthly-vol').value,
       status: $('rec-status').value
-    }, collectRegrindInputs('rec'));
+    };
     var tl = Store.getToolLifeAssessment(fakeRec);
     var box = $('rec-tl-preview-badge');
     var diffStr = '';
@@ -1268,8 +1140,6 @@
       $('rec-cust-cycle').value = rec.customerCycleTimeSec || '';
       $('rec-our-cycle').value = rec.ourCycleTimeSec || '';
       $('rec-monthly-vol').value = rec.monthlyVolume || '';
-      var hasRecRegrind = assignRegrindInputs('rec', rec);
-      if ($('rec-regrind-details')) $('rec-regrind-details').open = hasRecRegrind;
       $('rec-status').value = rec.status;
       $('rec-priority').value = rec.priority;
       $('rec-score').value = rec.score;
@@ -1290,8 +1160,6 @@
       $('rec-tl-unit').value = 'holes';
       $('rec-checklist-text').value = 'ตรวจสอบขนาดรูเจาะและผิวงานตามสเปกลูกค้า\nวัดค่าการสึกหรอ Flank Wear (VB < 0.30 mm)\nตรวจสอบการคายเศษและการสะท้าน (Chatter)';
       $('rec-initial-note-group').classList.remove('hidden');
-      assignRegrindInputs('rec', null);
-      if ($('rec-regrind-details')) $('rec-regrind-details').open = false;
       ui.modalImages = [];
       if ($('rec-delete-btn')) $('rec-delete-btn').classList.add('hidden');
     }
@@ -1315,7 +1183,6 @@
     $('cost-cust-cycle').value = rec.customerCycleTimeSec || '';
     $('cost-our-cycle').value = rec.ourCycleTimeSec || '';
     $('cost-monthly-vol').value = rec.monthlyVolume || '';
-    assignRegrindInputs('cost', rec);
     updateCostModalLiveResult(rec);
     $('cost-modal').classList.remove('hidden');
   }
@@ -1323,7 +1190,7 @@
   function updateCostModalLiveResult(baseRec) {
     var rec = baseRec || Store.getRecordById($('cost-rec-id').value);
     if (!rec) return;
-    var previewRec = mergeObjects({
+    var previewRec = {
       customerToolLife: rec.customerToolLife,
       achievedToolLife: rec.achievedToolLife,
       toolLifeUnit: rec.toolLifeUnit,
@@ -1332,7 +1199,7 @@
       customerCycleTimeSec: $('cost-cust-cycle').value,
       ourCycleTimeSec: $('cost-our-cycle').value,
       monthlyVolume: $('cost-monthly-vol').value
-    }, collectRegrindInputs('cost'));
+    };
     $('cost-live-result').innerHTML = buildCostSummaryHtml(previewRec);
   }
 
@@ -1497,7 +1364,6 @@
               '</div>'
             : '') +
           buildCostSummaryHtml(rec) +
-          buildRegrindBreakdownHtml(rec, isEn()) +
         '</div>' +
       '</div>' +
       '<div class="drawer-section">' +
@@ -1629,24 +1495,15 @@
           '<div class="report-highlight-grid">' +
             (ct.hasPriceData
               ? '<div class="report-stat-box">' +
-                  '<span>' +
-                    (ct.hasRegrind
-                      ? (en ? 'Avg Cost/Unit incl. Regrind (Old → New)' : 'ต้นทุนต่อหน่วยรวม Regrind (เดิม → ใหม่)')
-                      : (en ? 'Cost per Unit (Old → New)' : 'ต้นทุนต่อหน่วย (เดิม → ใหม่)')) +
-                  '</span>' +
+                  '<span>' + (en ? 'Cost per Unit (Old → New)' : 'ต้นทุนต่อหน่วย (เดิม → ใหม่)') + '</span>' +
                   '<strong style="font-size:15px;">฿' + ct.custCostPerUnit.toFixed(2) + ' → ฿' + ct.ourCostPerUnit.toFixed(2) + ' / ' + escHtml(tl.unit) + '</strong>' +
-                  '<div style="font-size:12px;color:#486581;margin-top:3px;">' +
-                    (ct.hasRegrind
-                      ? (en ? 'Lifecycle Cost: ฿' : 'ต้นทุนรวม: ฿') + formatNum(ct.custTotalCost) + ' → ฿' + formatNum(ct.ourTotalCost)
-                      : (en ? 'Tool Price: ฿' : 'ราคาทูล: ฿') + formatNum(rec.customerToolPrice) + ' → ฿' + formatNum(rec.ourToolPrice)) +
-                  '</div>' +
+                  '<div style="font-size:12px;color:#486581;margin-top:3px;">' + (en ? 'Tool Price: ฿' : 'ราคาทูล: ฿') + formatNum(rec.customerToolPrice) + ' → ฿' + formatNum(rec.ourToolPrice) + '</div>' +
                 '</div>' +
                 '<div class="report-stat-box" style="background:#ecfdf5;border-color:#a7f3d0;">' +
                   '<span>' + (en ? 'Cost Down (%)' : 'ลดต้นทุนได้ (%)') + '</span>' +
                   '<strong style="color:#047857;">' + (ct.costDownPct >= 0 ? '-' : '+') + Math.abs(ct.costDownPct) + '%</strong>' +
                   '<div style="font-size:12px;color:#047857;margin-top:3px;">' +
-                    (en ? 'Save ฿' : 'ประหยัด ฿') + formatNum(ct.moneySavedPerLife) +
-                    (ct.hasRegrind ? (en ? '/lifecycle' : '/รอบรวมลับคม') : (en ? '/tool' : '/ทูล')) +
+                    (en ? 'Save ฿' : 'ประหยัด ฿') + formatNum(ct.moneySavedPerLife) + (en ? '/tool' : '/ทูล') +
                     (ct.monthlyVolume > 0 ? ' · ฿' + formatNum(ct.moneySavedPerMonth) + (en ? '/mo' : '/เดือน') : '') +
                   '</div>' +
                 '</div>'
@@ -1662,7 +1519,6 @@
                 '</div>'
               : '') +
           '</div>' +
-          buildRegrindBreakdownHtml(rec, en) +
         '</div>';
     }
 
@@ -1990,7 +1846,7 @@
     [
       'rec-cust-toollife', 'rec-ach-toollife', 'rec-tl-unit', 'rec-status',
       'rec-cust-price', 'rec-our-price', 'rec-cust-cycle', 'rec-our-cycle', 'rec-monthly-vol'
-    ].concat(REGRIND_INPUT_PAIRS.map(function (p) { return 'rec-' + p[1]; })).forEach(function (id) {
+    ].forEach(function (id) {
       var el = $(id);
       if (el) {
         el.addEventListener('input', updateModalToolLifeAndCostPreview);
@@ -1998,26 +1854,24 @@
       }
     });
 
-    ['cost-cust-price', 'cost-our-price', 'cost-cust-cycle', 'cost-our-cycle', 'cost-monthly-vol']
-      .concat(REGRIND_INPUT_PAIRS.map(function (p) { return 'cost-' + p[1]; }))
-      .forEach(function (id) {
-        var el = $(id);
-        if (el) {
-          el.addEventListener('input', function () { updateCostModalLiveResult(null); });
-        }
-      });
+    ['cost-cust-price', 'cost-our-price', 'cost-cust-cycle', 'cost-our-cycle', 'cost-monthly-vol'].forEach(function (id) {
+      var el = $(id);
+      if (el) {
+        el.addEventListener('input', function () { updateCostModalLiveResult(null); });
+      }
+    });
 
     if ($('cost-form')) {
       $('cost-form').addEventListener('submit', function (e) {
         e.preventDefault();
         try {
-          Store.updateCostTime($('cost-rec-id').value, mergeObjects({
+          Store.updateCostTime($('cost-rec-id').value, {
             customerToolPrice: $('cost-cust-price').value,
             ourToolPrice: $('cost-our-price').value,
             customerCycleTimeSec: $('cost-cust-cycle').value,
             ourCycleTimeSec: $('cost-our-cycle').value,
             monthlyVolume: $('cost-monthly-vol').value
-          }, collectRegrindInputs('cost')));
+          });
           closeModal('cost-modal');
           showToast(isEn() ? 'Cost & Time Down saved' : 'บันทึกการคำนวณ Cost & Time Down แล้ว', 'success');
           renderCurrentView();
@@ -2073,7 +1927,7 @@
         };
       });
 
-      var payload = mergeObjects({
+      var payload = {
         customer: $('rec-customer').value,
         productName: $('rec-product').value,
         sku: $('rec-sku').value,
@@ -2098,7 +1952,7 @@
         images: ui.modalImages,
         checklist: checklist,
         initialNote: $('rec-initial-note').value
-      }, collectRegrindInputs('rec'));
+      };
 
       try {
         if (id) {

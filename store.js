@@ -5,7 +5,7 @@
 (function (global) {
   'use strict';
 
-  var STORAGE_KEY = 'qa_pulse_state_v5';
+  var STORAGE_KEY = 'qa_pulse_state_v6';
   var SESSION_KEY = 'qa_pulse_session_v1';
 
   function createMemoryStorage() {
@@ -1298,19 +1298,8 @@
     }
     return Cloud.fetchAllData().then(function (data) {
       if (pendingWrites > 0) return false;
-      if (data.records.length === 0 && data.visits.length === 0 && (!data.auditLogs || data.auditLogs.length === 0)) {
-        var seed = global.QAData.createSeedState();
-        return Cloud.seedCollectionIfNeeded(seed).then(function () {
-          state.records = seed.records;
-          state.visits = seed.visits;
-          state.auditLogs = seed.auditLogs;
-          saveState();
-          setCloudStatus('connected');
-          return true;
-        });
-      }
-      state.records = data.records;
-      state.visits = data.visits;
+      state.records = data.records || [];
+      state.visits = data.visits || [];
       if (data.auditLogs && data.auditLogs.length > 0) {
         state.auditLogs = data.auditLogs;
       }

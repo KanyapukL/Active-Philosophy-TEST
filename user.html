@@ -40,20 +40,6 @@
         <button type="submit" class="btn btn-primary" style="width:100%; padding: 10px 14px;" data-i18n="signIn">เข้าสู่ระบบ</button>
       </form>
 
-      <div class="demo-accounts">
-        <div class="demo-accounts-title" data-i18n="demoTitle">บัญชีสำหรับผู้ใช้งาน (คลิกเพื่อเข้าใช้งาน):</div>
-        <div class="demo-account-list">
-          <button type="button" class="demo-btn" data-demo-user="viewer" data-demo-pass="viewer123">
-            <strong data-i18n="demoViewerTitle">User (ผู้ใช้งานทั่วไป)</strong>
-            <span data-i18n="demoViewerSub">viewer / viewer123 · ดูผลและ Export เท่านั้น</span>
-          </button>
-          <button type="button" class="demo-btn" data-demo-user="staff" data-demo-pass="staff123">
-            <strong data-i18n="demoStaffTitle">Staff (ทีมทดสอบ)</strong>
-            <span data-i18n="demoStaffSub">staff / staff123 · บันทึก/อัปเดตผล</span>
-          </button>
-        </div>
-      </div>
-
       <div class="portal-switch-link">
         <a href="index.html" data-i18n="openAdminPortal">ไปหน้าผู้ดูแล / วิศวกร (Admin Portal) →</a>
       </div>
@@ -424,6 +410,7 @@
           </div>
         </div>
         <div class="modal-footer">
+          <button type="button" id="rec-delete-btn" class="btn btn-danger hidden" style="margin-right:auto;">🗑 ลบรายการนี้</button>
           <button type="button" class="btn btn-secondary" data-close-modal="record-modal" data-i18n="cancelBtn">ยกเลิก</button>
           <button type="submit" class="btn btn-primary" data-i18n="saveBtn">บันทึกข้อมูล</button>
         </div>
@@ -536,6 +523,7 @@
           </div>
         </div>
         <div class="modal-footer">
+          <button type="button" id="vst-delete-btn" class="btn btn-danger hidden" style="margin-right:auto;">🗑 ลบนัดหมายนี้</button>
           <button type="button" class="btn btn-secondary" data-close-modal="visit-modal" data-i18n="cancelBtn">ยกเลิก</button>
           <button type="submit" class="btn btn-primary" data-i18n="saveBtn">บันทึกข้อมูล</button>
         </div>

@@ -548,7 +548,7 @@
           '<button type="button" class="btn btn-ghost btn-sm" data-edit-record="' + escHtml(r.id) + '">' + escHtml(t('editBtn')) + '</button>'
         : '';
 
-      var deleteBtn = (isAdmin && PORTAL_MODE === 'admin')
+      var deleteBtn = canEdit
         ? '<button type="button" class="btn btn-ghost btn-sm" style="color:#be123c;" data-delete-record="' + escHtml(r.id) + '">' + escHtml(t('deleteBtn')) + '</button>'
         : '';
 
@@ -723,7 +723,7 @@
       var editBtn = canEdit
         ? '<button type="button" class="btn btn-ghost btn-sm" data-edit-visit="' + escHtml(v.id) + '">' + escHtml(t('editBtn')) + '</button>'
         : '';
-      var delBtn = (isAdmin && PORTAL_MODE === 'admin')
+      var delBtn = canEdit
         ? '<button type="button" class="btn btn-ghost btn-sm" style="color:#be123c;" data-delete-visit="' + escHtml(v.id) + '">' + escHtml(t('deleteBtn')) + '</button>'
         : '';
       var linkedHtml = v.linkedTrialId
@@ -787,6 +787,7 @@
       $('vst-interested').value = v.interestedIn || '';
       if (trialSel) trialSel.value = v.linkedTrialId || '';
       $('vst-notes').value = v.visitNotes || '';
+      if ($('vst-delete-btn')) $('vst-delete-btn').classList.remove('hidden');
     } else {
       var user = Store.getCurrentUser();
       $('visit-modal-title').textContent = t('calVisitModalNew');
@@ -795,6 +796,7 @@
       $('vst-time').value = '10:00';
       $('vst-status').value = 'Scheduled';
       $('vst-assigned').value = user ? user.name : '';
+      if ($('vst-delete-btn')) $('vst-delete-btn').classList.add('hidden');
     }
     modal.classList.remove('hidden');
   }
@@ -821,7 +823,10 @@
     $('drawer-subtitle').textContent = v.id + ' · ' + v.visitDate + ' ' + v.visitTime;
 
     var editBtn = canEdit
-      ? '<button type="button" class="btn btn-secondary btn-sm" id="drawer-edit-visit-btn">' + escHtml(t('editBtn')) + '</button>'
+      ? '<div style="display:flex;gap:6px;">' +
+          '<button type="button" class="btn btn-secondary btn-sm" id="drawer-edit-btn-visit" data-edit-visit="' + escHtml(v.id) + '">' + escHtml(t('editBtn')) + '</button>' +
+          '<button type="button" class="btn btn-ghost btn-sm" style="color:#be123c;" data-delete-visit="' + escHtml(v.id) + '">🗑 ' + escHtml(t('deleteBtn')) + '</button>' +
+        '</div>'
       : '';
 
     var linkedBtn = v.linkedTrialId && Store.getRecordById(v.linkedTrialId)
@@ -946,14 +951,17 @@
         ? '<span class="badge status-pass">' + (isEn() ? 'Active' : 'ใช้งานอยู่') + '</span>'
         : '<span class="badge status-fail">' + (isEn() ? 'Disabled' : 'ระงับใช้งาน') + '</span>';
 
+      var pwdBtn = '<button type="button" class="btn btn-secondary btn-sm" data-reset-password="' + escHtml(u.id) + '" data-reset-uname="' + escHtml(u.username) + '">🔑 ' + (isEn() ? 'Password' : 'เปลี่ยนรหัส') + '</button>';
+
       var roleSelect = isSelf
-        ? '<span style="font-size:12px;color:#627d98;">' + (isEn() ? 'Current Admin' : 'บัญชีปัจจุบัน') + '</span>'
+        ? '<span style="font-size:12px;color:#627d98;margin-right:6px;">' + (isEn() ? 'Current Admin' : 'บัญชีปัจจุบัน') + '</span> ' + pwdBtn
         : '<select class="quick-status-select" data-user-role-select="' + escHtml(u.id) + '">' +
             roles.map(function (rl) {
               return '<option value="' + rl + '"' + (u.role === rl ? ' selected' : '') + '>' + rl + '</option>';
             }).join('') +
           '</select> ' +
-          '<button type="button" class="btn btn-ghost btn-sm" data-toggle-active="' + escHtml(u.id) + '" data-next-active="' + (!u.active) + '">' + (u.active ? (isEn() ? 'Disable' : 'ระงับ') : (isEn() ? 'Enable' : 'เปิดใช้')) + '</button>';
+          '<button type="button" class="btn btn-ghost btn-sm" data-toggle-active="' + escHtml(u.id) + '" data-next-active="' + (!u.active) + '">' + (u.active ? (isEn() ? 'Disable' : 'ระงับ') : (isEn() ? 'Enable' : 'เปิดใช้')) + '</button> ' +
+          pwdBtn;
 
       return (
         '<tr>' +
@@ -1092,6 +1100,7 @@
       $('rec-checklist-text').value = (rec.checklist || []).map(function (c) { return c.label; }).join('\n');
       $('rec-initial-note-group').classList.add('hidden');
       ui.modalImages = (rec.images || []).slice();
+      if ($('rec-delete-btn')) $('rec-delete-btn').classList.remove('hidden');
     } else {
       var user = Store.getCurrentUser();
       $('record-modal-title').textContent = t('modalNewTitle');
@@ -1105,6 +1114,7 @@
       $('rec-checklist-text').value = 'ตรวจสอบขนาดรูเจาะและผิวงานตามสเปกลูกค้า\nวัดค่าการสึกหรอ Flank Wear (VB < 0.30 mm)\nตรวจสอบการคายเศษและการสะท้าน (Chatter)';
       $('rec-initial-note-group').classList.remove('hidden');
       ui.modalImages = [];
+      if ($('rec-delete-btn')) $('rec-delete-btn').classList.add('hidden');
     }
 
     updateModalToolLifeAndCostPreview();
@@ -1248,7 +1258,8 @@
                 return '<option value="' + escHtml(st) + '"' + (rec.status === st ? ' selected' : '') + '>' + escHtml(st) + '</option>';
               }).join('') +
             '</select>' +
-            '<button type="button" class="btn btn-secondary btn-sm" id="drawer-edit-btn">' + escHtml(t('editBtn')) + '</button>'
+            '<button type="button" class="btn btn-secondary btn-sm" id="drawer-edit-btn">' + escHtml(t('editBtn')) + '</button>' +
+            '<button type="button" class="btn btn-ghost btn-sm" style="color:#be123c;" data-delete-record="' + escHtml(rec.id) + '">🗑 ' + escHtml(t('deleteBtn')) + '</button>'
           : '') +
       '</div>';
 
@@ -1887,6 +1898,42 @@
       }
     });
 
+    if ($('rec-delete-btn')) {
+      $('rec-delete-btn').addEventListener('click', function () {
+        var id = $('rec-id').value;
+        if (!id) return;
+        if (window.confirm((isEn() ? 'Confirm delete ' : 'ยืนยันการลบรายการทดสอบ ') + id + '?')) {
+          try {
+            Store.deleteRecord(id);
+            closeModal('record-modal');
+            if (ui.drawerRecordId === id) closeDrawer();
+            showToast((isEn() ? 'Deleted ' : 'ลบรายการ ') + id, 'info');
+            renderCurrentView();
+          } catch (err) {
+            showToast(err.message, 'error');
+          }
+        }
+      });
+    }
+
+    if ($('vst-delete-btn')) {
+      $('vst-delete-btn').addEventListener('click', function () {
+        var vid = $('vst-id').value;
+        if (!vid) return;
+        if (window.confirm((isEn() ? 'Delete visit ' : 'ยืนยันลบนัดหมาย ') + vid + '?')) {
+          try {
+            Store.deleteVisit(vid);
+            closeModal('visit-modal');
+            if (ui.drawerVisitId === vid) closeDrawer();
+            showToast((isEn() ? 'Deleted visit ' : 'ลบนัดหมาย ') + vid, 'info');
+            renderCurrentView();
+          } catch (err) {
+            showToast(err.message, 'error');
+          }
+        }
+      });
+    }
+
     if ($('user-form')) {
       $('user-form').addEventListener('submit', function (e) {
         e.preventDefault();
@@ -2029,6 +2076,26 @@
             if (ui.drawerRecordId === id) closeDrawer();
             showToast((isEn() ? 'Deleted ' : 'ลบรายการ ') + id, 'info');
             renderCurrentView();
+          } catch (err) {
+            showToast(err.message, 'error');
+          }
+        }
+        return;
+      }
+
+      var resetPwdBtn = e.target.closest('[data-reset-password]');
+      if (resetPwdBtn) {
+        var uid = resetPwdBtn.getAttribute('data-reset-password');
+        var uname = resetPwdBtn.getAttribute('data-reset-uname');
+        var nextPass = window.prompt((isEn() ? 'Enter new password (min 4 chars) for ' : 'ตั้งรหัสผ่านใหม่ (อย่างน้อย 4 ตัว) สำหรับ ') + uname + ':');
+        if (nextPass !== null) {
+          if (nextPass.length < 4) {
+            showToast(isEn() ? 'Password must be at least 4 characters' : 'รหัสผ่านต้องมีอย่างน้อย 4 ตัวอักษร', 'error');
+            return;
+          }
+          try {
+            Store.updateUser(uid, { newPassword: nextPass });
+            showToast((isEn() ? 'Password updated for ' : 'เปลี่ยนรหัสผ่านสำเร็จสำหรับ ') + uname, 'success');
           } catch (err) {
             showToast(err.message, 'error');
           }

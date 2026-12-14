@@ -707,7 +707,7 @@
   }
 
   function deleteRecord(id) {
-    var actor = requireAdmin();
+    var actor = requireEditor();
     for (var i = 0; i < state.records.length; i++) {
       if (state.records[i].id === id) {
         var removed = state.records.splice(i, 1)[0];
@@ -1129,7 +1129,7 @@
   }
 
   function deleteVisit(id) {
-    var actor = requireAdmin();
+    var actor = requireEditor();
     var list = state.visits || [];
     for (var i = 0; i < list.length; i++) {
       if (list[i].id === id) {

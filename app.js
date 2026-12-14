@@ -262,7 +262,37 @@
   }
 
   /* ---------- Auth & Shell ---------- */
+  function updateCloudStatusChip() {
+    var chip = $('cloud-status-chip');
+    var txt = $('cloud-status-text');
+    if (!chip || !txt || typeof Store.getCloudStatus !== 'function') return;
+    var st = Store.getCloudStatus();
+    var en = isEn();
+    if (st === 'connected') {
+      chip.style.background = '#ecfdf5';
+      chip.style.borderColor = '#a7f3d0';
+      chip.style.color = '#047857';
+      txt.textContent = en ? 'Supabase Cloud Connected (Live Sync)' : 'เชื่อมต่อ Supabase Cloud แล้ว (ซิงก์ออนไลน์)';
+    } else if (st === 'setup_needed') {
+      chip.style.background = '#fffbeb';
+      chip.style.borderColor = '#fde68a';
+      chip.style.color = '#b45309';
+      txt.textContent = en ? 'Run SQL in Supabase to enable sync' : 'รอรัน SQL บน Supabase (ใช้ในเครื่องชั่วคราว)';
+    } else if (st === 'syncing') {
+      chip.style.background = '#e0f2fe';
+      chip.style.borderColor = '#7dd3fc';
+      chip.style.color = '#0369a1';
+      txt.textContent = en ? 'Syncing with Cloud...' : 'กำลังเชื่อมต่อ Supabase...';
+    } else {
+      chip.style.background = '#f1f5f9';
+      chip.style.borderColor = '#cbd5e1';
+      chip.style.color = '#475569';
+      txt.textContent = en ? 'Offline Mode (Local Cache)' : 'โหมดออฟไลน์ (บันทึกในเครื่อง)';
+    }
+  }
+
   function syncAuthView() {
+    updateCloudStatusChip();
     var user = Store.getCurrentUser();
     if (!user) {
       $('login-screen').classList.remove('hidden');
@@ -298,6 +328,14 @@
     }
 
     switchView(ui.view);
+    if (typeof Store.syncFromCloud === 'function') {
+      Store.syncFromCloud().then(function (ok) {
+        updateCloudStatusChip();
+        if (ok && Store.getCurrentUser()) {
+          renderCurrentView();
+        }
+      });
+    }
   }
 
   function updateTopbarHeaders() {
@@ -340,6 +378,11 @@
 
     updateTopbarHeaders();
     $('sidebar').classList.remove('open');
+    if (viewName === 'users' && typeof Store.syncUsersAsync === 'function') {
+      Store.syncUsersAsync().then(function () {
+        if (ui.view === 'users') renderUsersView();
+      });
+    }
     renderCurrentView();
   }
 
@@ -1604,25 +1647,49 @@
 
     $('login-form').addEventListener('submit', function (e) {
       e.preventDefault();
-      var res = Store.login($('login-username').value, $('login-password').value);
-      if (!res.ok) {
-        var errBox = $('login-error');
-        errBox.textContent = res.error;
-        errBox.classList.remove('hidden');
-        return;
-      }
-      $('login-form').reset();
-      showToast((isEn() ? 'Welcome, ' : 'ยินดีต้อนรับ, ') + res.user.name, 'success');
-      syncAuthView();
-    });
+      var submitBtn = $('login-form').querySelector('button[type="submit"]');
+      if (submitBtn) submitBtn.disabled = true;
+      var loginPromise = (typeof Store.loginAsync === 'function')
+        ? Store.loginAsync($('login-username').value, $('login-password').value)
+        : Promise.resolve(Store.login($('login-username').value, $('login-password').value));
 
-    document.querySelectorAll('[data-demo-user]').forEach(function (btn) {
-      btn.addEventListener('click', function () {
-        $('login-username').value = btn.getAttribute('data-demo-user');
-        $('login-password').value = btn.getAttribute('data-demo-pass');
-        $('login-form').dispatchEvent(new Event('submit', { cancelable: true }));
+      loginPromise.then(function (res) {
+        if (submitBtn) submitBtn.disabled = false;
+        if (!res.ok) {
+          var errBox = $('login-error');
+          errBox.textContent = res.error;
+          errBox.classList.remove('hidden');
+          return;
+        }
+        $('login-form').reset();
+        showToast((isEn() ? 'Welcome, ' : 'ยินดีต้อนรับ, ') + res.user.name, 'success');
+        syncAuthView();
+      }).catch(function (err) {
+        if (submitBtn) submitBtn.disabled = false;
+        var errBox = $('login-error');
+        errBox.textContent = err.message || 'Login failed';
+        errBox.classList.remove('hidden');
       });
     });
+
+    if ($('sync-cloud-btn')) {
+      $('sync-cloud-btn').addEventListener('click', function () {
+        if (typeof Store.syncFromCloud !== 'function') return;
+        $('sync-cloud-btn').disabled = true;
+        Store.syncFromCloud().then(function (ok) {
+          $('sync-cloud-btn').disabled = false;
+          updateCloudStatusChip();
+          if (ok) {
+            renderCurrentView();
+            showToast(isEn() ? 'Synced with Supabase Cloud' : 'ซิงก์ข้อมูลล่าสุดจาก Supabase เรียบร้อย', 'success');
+          } else if (Store.getCloudStatus() === 'setup_needed') {
+            showToast(isEn() ? 'Please run supabase_schema.sql in Supabase SQL Editor first' : 'กรุณารันไฟล์ SQL ใน Supabase SQL Editor ก่อนซิงก์ครับ', 'info');
+          } else {
+            showToast(isEn() ? 'Cannot reach cloud right now (offline)' : 'ไม่สามารถเชื่อมต่อ Cloud ได้ในขณะนี้', 'error');
+          }
+        });
+      });
+    }
 
     $('logout-btn').addEventListener('click', function () {
       closeDrawer();
@@ -1940,20 +2007,22 @@
     if ($('user-form')) {
       $('user-form').addEventListener('submit', function (e) {
         e.preventDefault();
-        try {
-          var created = Store.createUser({
+        var fn = (typeof Store.createUserAsync === 'function') ? Store.createUserAsync : function (p) { return Promise.resolve(Store.createUser(p)); };
+        Promise.resolve().then(function () {
+          return fn({
             name: $('usr-name').value,
             username: $('usr-username').value,
             role: $('usr-role').value,
             department: $('usr-dept').value,
             password: $('usr-pass').value
           });
+        }).then(function (created) {
           closeModal('user-modal');
           showToast((isEn() ? 'Created user ' : 'สร้างบัญชี ') + created.username, 'success');
           renderCurrentView();
-        } catch (err) {
+        }).catch(function (err) {
           showToast(err.message, 'error');
-        }
+        });
       });
     }
 
@@ -2096,12 +2165,14 @@
             showToast(isEn() ? 'Password must be at least 4 characters' : 'รหัสผ่านต้องมีอย่างน้อย 4 ตัวอักษร', 'error');
             return;
           }
-          try {
-            Store.updateUser(uid, { newPassword: nextPass });
+          var updFn = (typeof Store.updateUserAsync === 'function') ? Store.updateUserAsync : function (id, p) { return Promise.resolve(Store.updateUser(id, p)); };
+          Promise.resolve().then(function () {
+            return updFn(uid, { newPassword: nextPass });
+          }).then(function () {
             showToast((isEn() ? 'Password updated for ' : 'เปลี่ยนรหัสผ่านสำเร็จสำหรับ ') + uname, 'success');
-          } catch (err) {
+          }).catch(function (err) {
             showToast(err.message, 'error');
-          }
+          });
         }
         return;
       }
@@ -2111,28 +2182,32 @@
         var delUid = delUserBtn.getAttribute('data-delete-user');
         var delUname = delUserBtn.getAttribute('data-del-uname');
         if (window.confirm((isEn() ? 'Delete user ' : 'ยืนยันการลบบัญชีผู้ใช้ ') + delUname + '?')) {
-          try {
-            Store.deleteUser(delUid);
+          var delFn = (typeof Store.deleteUserAsync === 'function') ? Store.deleteUserAsync : function (id) { return Promise.resolve(Store.deleteUser(id)); };
+          Promise.resolve().then(function () {
+            return delFn(delUid);
+          }).then(function () {
             showToast((isEn() ? 'Deleted user ' : 'ลบบัญชีผู้ใช้ ') + delUname + (isEn() ? '' : ' แล้ว'), 'info');
             renderUsersView();
-          } catch (err) {
+          }).catch(function (err) {
             showToast(err.message, 'error');
-          }
+          });
         }
         return;
       }
 
       var activeBtn = e.target.closest('[data-toggle-active]');
       if (activeBtn) {
-        try {
-          Store.updateUser(activeBtn.getAttribute('data-toggle-active'), {
+        var togFn = (typeof Store.updateUserAsync === 'function') ? Store.updateUserAsync : function (id, p) { return Promise.resolve(Store.updateUser(id, p)); };
+        Promise.resolve().then(function () {
+          return togFn(activeBtn.getAttribute('data-toggle-active'), {
             active: activeBtn.getAttribute('data-next-active') === 'true'
           });
+        }).then(function () {
           showToast(isEn() ? 'User status updated' : 'อัปเดตสถานะบัญชีเรียบร้อย', 'success');
           renderUsersView();
-        } catch (err) {
+        }).catch(function (err) {
           showToast(err.message, 'error');
-        }
+        });
       }
     });
 
@@ -2152,15 +2227,17 @@
 
       var roleSelect = e.target.closest('[data-user-role-select]');
       if (roleSelect) {
-        try {
-          Store.updateUser(roleSelect.getAttribute('data-user-role-select'), {
+        var roleFn = (typeof Store.updateUserAsync === 'function') ? Store.updateUserAsync : function (id, p) { return Promise.resolve(Store.updateUser(id, p)); };
+        Promise.resolve().then(function () {
+          return roleFn(roleSelect.getAttribute('data-user-role-select'), {
             role: roleSelect.value
           });
+        }).then(function () {
           showToast(isEn() ? 'Role updated' : 'เปลี่ยนสิทธิ์ผู้ใช้เรียบร้อย', 'success');
           renderUsersView();
-        } catch (err) {
+        }).catch(function (err) {
           showToast(err.message, 'error');
-        }
+        });
       }
     });
 
@@ -2226,8 +2303,25 @@
   }
 
   /* ---------- Init ---------- */
+  if (typeof Store.onCloudStatus === 'function') {
+    Store.onCloudStatus(updateCloudStatusChip);
+  }
   populateSelectOptions();
   bindEvents();
   applyLanguage();
   syncAuthView();
+
+  if (typeof setInterval === 'function') {
+    setInterval(function () {
+      if (!Store.getCurrentUser()) return;
+      var modalOpen = document.querySelector('.modal-backdrop:not(.hidden)');
+      if (modalOpen) return;
+      if (typeof Store.syncFromCloud === 'function') {
+        Store.syncFromCloud().then(function (ok) {
+          updateCloudStatusChip();
+          if (ok && Store.getCurrentUser()) renderCurrentView();
+        });
+      }
+    }, 20000);
+  }
 })();

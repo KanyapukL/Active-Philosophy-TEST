@@ -84,9 +84,9 @@
       </nav>
 
       <div class="sidebar-footer">
-        <div class="offline-chip" title="Standalone Mode">
+        <div id="cloud-status-chip" class="offline-chip" title="Cloud Sync Status">
           <span>●</span>
-          <span data-i18n="offlineNote">บันทึกข้อมูลในเครื่อง (พร้อมใช้งานแม้ไม่ต่ออินเทอร์เน็ต)</span>
+          <span id="cloud-status-text">กำลังตรวจสอบการเชื่อมต่อ...</span>
         </div>
         <div class="user-card">
           <div id="sidebar-avatar" class="user-avatar">A</div>
@@ -114,6 +114,7 @@
             <button type="button" class="lang-btn" data-set-lang="th">TH</button>
             <button type="button" class="lang-btn" data-set-lang="en">EN</button>
           </div>
+          <button type="button" id="sync-cloud-btn" class="btn btn-soft btn-sm">🔄 ซิงก์</button>
           <button type="button" id="export-csv-btn" class="btn btn-secondary btn-sm" data-i18n="exportCsv">Export CSV</button>
           <button type="button" id="export-json-btn" class="btn btn-secondary btn-sm" data-i18n="backupJson">Backup JSON</button>
           <label id="import-json-label" class="btn btn-secondary btn-sm hidden" style="cursor:pointer;">
@@ -757,6 +758,7 @@
 
   <script src="i18n.js"></script>
   <script src="data.js"></script>
+  <script src="cloud.js"></script>
   <script src="store.js"></script>
   <script src="charts.js"></script>
   <script src="app.js"></script>

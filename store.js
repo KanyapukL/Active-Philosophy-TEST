@@ -69,6 +69,40 @@
 
   var state = loadState();
   var currentUserId = storage.getItem(SESSION_KEY) || null;
+  var Cloud = global.QACloud || null;
+  var cloudStatus = (Cloud && Cloud.isAvailable()) ? 'syncing' : 'offline';
+  var cloudListeners = [];
+
+  function notifyCloudChange() {
+    cloudListeners.forEach(function (cb) {
+      try { cb(cloudStatus); } catch (e) {}
+    });
+  }
+
+  function setCloudStatus(next) {
+    if (cloudStatus !== next) {
+      cloudStatus = next;
+      notifyCloudChange();
+    }
+  }
+
+  function isSchemaMissingErr(err) {
+    if (!err) return false;
+    var msg = String(err.message || '');
+    return err.status === 404 || err.code === 'PGRST202' || err.code === 'PGRST205' || err.code === '42P01' || msg.indexOf('Could not find') !== -1;
+  }
+
+  function pushCloud(promiseFactory) {
+    if (!Cloud || !Cloud.isAvailable()) return;
+    try {
+      Promise.resolve().then(promiseFactory).then(function () {
+        setCloudStatus('connected');
+      }).catch(function (err) {
+        if (isSchemaMissingErr(err)) setCloudStatus('setup_needed');
+        else setCloudStatus('offline');
+      });
+    } catch (e) {}
+  }
 
   function saveState() {
     try {
@@ -127,6 +161,7 @@
     if (state.auditLogs.length > 500) {
       state.auditLogs = state.auditLogs.slice(0, 500);
     }
+    pushCloud(function () { return Cloud.insertAuditLog(entry); });
     return entry;
   }
 
@@ -403,6 +438,7 @@
       'สร้างผลทดสอบ ' + record.id + ' สำหรับลูกค้า ' + record.customer + ' (' + record.productName + ') · ' + tl.label
     );
     saveState();
+    pushCloud(function () { return Cloud.upsertRecord(record); });
     return clone(record);
   }
 
@@ -543,6 +579,7 @@
     if (changes.length > 0) {
       appendAudit(actor, 'UPDATE_RECORD', target.id, 'แก้ไข ' + target.id + ': ' + changes.join(' | '));
       saveState();
+      pushCloud(function () { return Cloud.upsertRecord(target); });
     }
     return clone(target);
   }
@@ -573,6 +610,7 @@
       'คำนวณ Cost/Time Down ' + target.id + ': Cost Down ' + ct.costDownPct + '% · Time Down ' + ct.timeDownPct + '%'
     );
     saveState();
+    pushCloud(function () { return Cloud.upsertRecord(target); });
     return clone(target);
   }
 
@@ -595,6 +633,7 @@
           'เปลี่ยนสถานะ ' + rec.id + ' (' + rec.customer + ') จาก ' + oldStatus + ' → ' + newStatus
         );
         saveState();
+        pushCloud(function () { return Cloud.upsertRecord(rec); });
         return clone(rec);
       }
     }
@@ -617,6 +656,7 @@
               (rec.checklist[j].done ? 'ติ๊กผ่าน' : 'ยกเลิกติ๊กผ่าน') + ' "' + rec.checklist[j].label + '"'
             );
             saveState();
+            pushCloud(function () { return Cloud.upsertRecord(rec); });
             return clone(rec);
           }
         }
@@ -649,6 +689,7 @@
           'เพิ่มหมายเหตุใน ' + rec.productName + ': ' + clean.slice(0, 90)
         );
         saveState();
+        pushCloud(function () { return Cloud.upsertRecord(rec); });
         return clone(rec);
       }
     }
@@ -680,6 +721,7 @@
           'อัปโหลดรูปภาพ "' + img.name + '" ใน ' + rec.id
         );
         saveState();
+        pushCloud(function () { return Cloud.upsertRecord(rec); });
         return clone(rec);
       }
     }
@@ -698,6 +740,7 @@
             rec.updatedAt = nowIso();
             appendAudit(actor, 'REMOVE_IMAGE', rec.id, 'ลบรูปภาพ "' + removed.name + '" ออกจาก ' + rec.id);
             saveState();
+            pushCloud(function () { return Cloud.upsertRecord(rec); });
             return clone(rec);
           }
         }
@@ -718,6 +761,7 @@
           'ลบรายการทดสอบ ' + removed.id + ' (' + removed.customer + ' - ' + removed.productName + ')'
         );
         saveState();
+        pushCloud(function () { return Cloud.deleteRecord(removed.id); });
         return true;
       }
     }
@@ -1097,6 +1141,7 @@
       'ลงนัดหมายลูกค้า ' + visit.customerCompany + ' (' + visit.contactName + ' - ' + (visit.contactPosition || '-') + ') วันที่ ' + visit.visitDate + ' ' + visit.visitTime
     );
     saveState();
+    pushCloud(function () { return Cloud.upsertVisit(visit); });
     return clone(visit);
   }
 
@@ -1141,6 +1186,7 @@
       'อัปเดตข้อมูลเข้าพบลูกค้า ' + target.customerCompany + ' (' + target.visitDate + ' ' + target.visitTime + ' · ' + target.status + ')'
     );
     saveState();
+    pushCloud(function () { return Cloud.upsertVisit(target); });
     return clone(target);
   }
 
@@ -1152,6 +1198,7 @@
         var removed = list.splice(i, 1)[0];
         appendAudit(actor, 'DELETE_VISIT', removed.id, 'ลบนัดหมาย ' + removed.id + ' (' + removed.customerCompany + ')');
         saveState();
+        pushCloud(function () { return Cloud.deleteVisit(removed.id); });
         return true;
       }
     }
@@ -1203,10 +1250,184 @@
     return true;
   }
 
+  /* ---------- Async Cloud Sync & Auth Wrappers ---------- */
+  function upsertLocalUserCache(userObj) {
+    if (!userObj || !userObj.id) return;
+    var found = false;
+    for (var i = 0; i < state.users.length; i++) {
+      if (state.users[i].id === userObj.id) {
+        state.users[i].name = userObj.name;
+        state.users[i].username = userObj.username;
+        state.users[i].role = userObj.role;
+        state.users[i].department = userObj.department;
+        state.users[i].active = userObj.active;
+        state.users[i].lastLogin = userObj.lastLogin;
+        found = true;
+        break;
+      }
+    }
+    if (!found) {
+      state.users.push(clone(userObj));
+    }
+  }
+
+  function syncFromCloud() {
+    if (!Cloud || !Cloud.isAvailable()) {
+      setCloudStatus('offline');
+      return Promise.resolve(false);
+    }
+    return Cloud.fetchAllData().then(function (data) {
+      if (data.records.length === 0 && data.visits.length === 0) {
+        var seed = global.QAData.createSeedState();
+        return Cloud.seedCollectionIfNeeded(seed).then(function () {
+          state.records = seed.records;
+          state.visits = seed.visits;
+          state.auditLogs = seed.auditLogs;
+          saveState();
+          setCloudStatus('connected');
+          return true;
+        });
+      }
+      state.records = data.records;
+      state.visits = data.visits;
+      if (data.auditLogs && data.auditLogs.length > 0) {
+        state.auditLogs = data.auditLogs;
+      }
+      saveState();
+      setCloudStatus('connected');
+      return true;
+    }).catch(function (err) {
+      if (isSchemaMissingErr(err)) setCloudStatus('setup_needed');
+      else setCloudStatus('offline');
+      return false;
+    });
+  }
+
+  function loginAsync(username, password) {
+    var cleanUser = String(username || '').trim().toLowerCase();
+    var cleanPass = String(password || '');
+    if (!cleanUser || !cleanPass) {
+      return Promise.resolve({ ok: false, error: 'กรุณากรอกชื่อผู้ใช้และรหัสผ่าน' });
+    }
+    if (!Cloud || !Cloud.isAvailable()) {
+      setCloudStatus('offline');
+      return Promise.resolve(login(cleanUser, cleanPass));
+    }
+    var hash = global.QAData.sha256Hex(cleanPass);
+    return Cloud.login(cleanUser, hash).then(function (res) {
+      if (!res || !res.ok) {
+        setCloudStatus('connected');
+        return { ok: false, error: (res && res.error) || 'ชื่อผู้ใช้หรือรหัสผ่านไม่ถูกต้อง' };
+      }
+      var user = res.user;
+      upsertLocalUserCache(user);
+      currentUserId = user.id;
+      storage.setItem(SESSION_KEY, user.id);
+      appendAudit(user, 'LOGIN', user.id, 'เข้าสู่ระบบออนไลน์สำเร็จ (' + user.role + ')');
+      saveState();
+      setCloudStatus('connected');
+      return syncFromCloud().then(function () {
+        return { ok: true, user: clone(user) };
+      });
+    }).catch(function (err) {
+      if (isSchemaMissingErr(err)) setCloudStatus('setup_needed');
+      else setCloudStatus('offline');
+      return login(cleanUser, cleanPass);
+    });
+  }
+
+  function syncUsersAsync() {
+    var actor = requireAdmin();
+    if (!Cloud || !Cloud.isAvailable() || cloudStatus !== 'connected') {
+      return Promise.resolve(getUsers());
+    }
+    return Cloud.listUsers(actor.id).then(function (res) {
+      if (res && res.ok && Array.isArray(res.users)) {
+        res.users.forEach(upsertLocalUserCache);
+        // Remove any deleted users not in cloud list
+        var cloudIds = {};
+        res.users.forEach(function (u) { cloudIds[u.id] = true; });
+        state.users = state.users.filter(function (u) { return cloudIds[u.id]; });
+        saveState();
+        return clone(res.users);
+      }
+      return getUsers();
+    }).catch(function () {
+      return getUsers();
+    });
+  }
+
+  function createUserAsync(payload) {
+    var actor = requireAdmin();
+    var created = createUser(payload);
+    if (!Cloud || !Cloud.isAvailable() || cloudStatus !== 'connected') {
+      return Promise.resolve(created);
+    }
+    return Cloud.createUser(actor.id, created).then(function (res) {
+      if (!res || !res.ok) {
+        // Revert local user if cloud rejected
+        state.users = state.users.filter(function (u) { return u.id !== created.id; });
+        saveState();
+        throw new Error((res && res.error) || 'ไม่สามารถสร้างบัญชีบน Cloud ได้');
+      }
+      return created;
+    });
+  }
+
+  function updateUserAsync(userId, patch) {
+    var actor = requireAdmin();
+    var updated = updateUser(userId, patch);
+    if (!Cloud || !Cloud.isAvailable() || cloudStatus !== 'connected') {
+      return Promise.resolve(updated);
+    }
+    var cloudPatch = {};
+    if (patch.role) cloudPatch.role = patch.role;
+    if (typeof patch.active === 'boolean') cloudPatch.active = patch.active;
+    if (patch.newPassword && String(patch.newPassword).length >= 4) {
+      cloudPatch.passwordHash = global.QAData.sha256Hex(String(patch.newPassword));
+    }
+    return Cloud.updateUser(actor.id, userId, cloudPatch).then(function (res) {
+      if (!res || !res.ok) {
+        throw new Error((res && res.error) || 'ไม่สามารถอัปเดตบัญชีบน Cloud ได้');
+      }
+      return updated;
+    });
+  }
+
+  function deleteUserAsync(userId) {
+    var actor = requireAdmin();
+    deleteUser(userId);
+    if (!Cloud || !Cloud.isAvailable() || cloudStatus !== 'connected') {
+      return Promise.resolve(true);
+    }
+    return Cloud.deleteUser(actor.id, userId).then(function (res) {
+      if (!res || !res.ok) {
+        throw new Error((res && res.error) || 'ไม่สามารถลบบัญชีบน Cloud ได้');
+      }
+      return true;
+    });
+  }
+
+  function getCloudStatus() {
+    return cloudStatus;
+  }
+
+  function onCloudStatus(cb) {
+    if (typeof cb === 'function') cloudListeners.push(cb);
+  }
+
   global.QAStore = {
     login: login,
+    loginAsync: loginAsync,
     logout: logout,
     getCurrentUser: getCurrentUser,
+    getCloudStatus: getCloudStatus,
+    onCloudStatus: onCloudStatus,
+    syncFromCloud: syncFromCloud,
+    syncUsersAsync: syncUsersAsync,
+    createUserAsync: createUserAsync,
+    updateUserAsync: updateUserAsync,
+    deleteUserAsync: deleteUserAsync,
     getRecords: getRecords,
     getRecordById: getRecordById,
     getCustomers: getCustomers,

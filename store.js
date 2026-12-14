@@ -218,6 +218,15 @@
     };
   }
 
+  var REGRIND_FIELDS = [
+    'custRegrind1Cost', 'custRegrind1Life',
+    'custRegrind2Cost', 'custRegrind2Life',
+    'custRegrind3Cost', 'custRegrind3Life',
+    'ourRegrind1Cost', 'ourRegrind1Life',
+    'ourRegrind2Cost', 'ourRegrind2Life',
+    'ourRegrind3Cost', 'ourRegrind3Life'
+  ];
+
   function getCostTimeAssessment(record) {
     var custPrice = Number(record.customerToolPrice || 0);
     var ourPrice = Number(record.ourToolPrice || 0);
@@ -227,14 +236,57 @@
     var ourCycle = Number(record.ourCycleTimeSec || 0);
     var monthlyVol = Number(record.monthlyVolume || 0);
 
-    var hasPriceData = custPrice > 0 && ourPrice > 0 && custLife > 0 && ourLife > 0;
-    var custCostPerUnit = hasPriceData ? custPrice / custLife : 0;
-    var ourCostPerUnit = hasPriceData ? ourPrice / ourLife : 0;
+    var custR1Cost = sanitizeNonNeg(record.custRegrind1Cost);
+    var custR1Life = sanitizeNonNeg(record.custRegrind1Life);
+    var custR2Cost = sanitizeNonNeg(record.custRegrind2Cost);
+    var custR2Life = sanitizeNonNeg(record.custRegrind2Life);
+    var custR3Cost = sanitizeNonNeg(record.custRegrind3Cost);
+    var custR3Life = sanitizeNonNeg(record.custRegrind3Life);
+
+    var ourR1Cost = sanitizeNonNeg(record.ourRegrind1Cost);
+    var ourR1Life = sanitizeNonNeg(record.ourRegrind1Life);
+    var ourR2Cost = sanitizeNonNeg(record.ourRegrind2Cost);
+    var ourR2Life = sanitizeNonNeg(record.ourRegrind2Life);
+    var ourR3Cost = sanitizeNonNeg(record.ourRegrind3Cost);
+    var ourR3Life = sanitizeNonNeg(record.ourRegrind3Life);
+
+    var custRegrindCost = custR1Cost + custR2Cost + custR3Cost;
+    var custRegrindLife = custR1Life + custR2Life + custR3Life;
+    var ourRegrindCost = ourR1Cost + ourR2Cost + ourR3Cost;
+    var ourRegrindLife = ourR1Life + ourR2Life + ourR3Life;
+
+    var custRegrindCount = (custR1Cost > 0 || custR1Life > 0 ? 1 : 0) +
+      (custR2Cost > 0 || custR2Life > 0 ? 1 : 0) +
+      (custR3Cost > 0 || custR3Life > 0 ? 1 : 0);
+    var ourRegrindCount = (ourR1Cost > 0 || ourR1Life > 0 ? 1 : 0) +
+      (ourR2Cost > 0 || ourR2Life > 0 ? 1 : 0) +
+      (ourR3Cost > 0 || ourR3Life > 0 ? 1 : 0);
+
+    var hasCustRegrind = custRegrindCount > 0;
+    var hasOurRegrind = ourRegrindCount > 0;
+    var hasRegrind = hasCustRegrind || hasOurRegrind;
+
+    var custTotalCost = custPrice + custRegrindCost;
+    var custTotalLife = custLife + custRegrindLife;
+    var ourTotalCost = ourPrice + ourRegrindCost;
+    var ourTotalLife = ourLife + ourRegrindLife;
+
+    var newOnlyHasPrice = custPrice > 0 && ourPrice > 0 && custLife > 0 && ourLife > 0;
+    var newOnlyCustCostPerUnit = newOnlyHasPrice ? custPrice / custLife : 0;
+    var newOnlyOurCostPerUnit = newOnlyHasPrice ? ourPrice / ourLife : 0;
+    var newOnlyCostSavedPerUnit = newOnlyHasPrice ? newOnlyCustCostPerUnit - newOnlyOurCostPerUnit : 0;
+    var newOnlyCostDownPct = (newOnlyHasPrice && newOnlyCustCostPerUnit > 0)
+      ? Math.round(((newOnlyCostSavedPerUnit / newOnlyCustCostPerUnit) * 100) * 10) / 10
+      : 0;
+
+    var hasPriceData = custTotalCost > 0 && ourTotalCost > 0 && custTotalLife > 0 && ourTotalLife > 0;
+    var custCostPerUnit = hasPriceData ? custTotalCost / custTotalLife : 0;
+    var ourCostPerUnit = hasPriceData ? ourTotalCost / ourTotalLife : 0;
     var costSavedPerUnit = hasPriceData ? custCostPerUnit - ourCostPerUnit : 0;
     var costDownPct = (hasPriceData && custCostPerUnit > 0)
       ? Math.round(((costSavedPerUnit / custCostPerUnit) * 100) * 10) / 10
       : 0;
-    var moneySavedPerLife = hasPriceData ? Math.round(costSavedPerUnit * ourLife) : 0;
+    var moneySavedPerLife = hasPriceData ? Math.round(costSavedPerUnit * ourTotalLife) : 0;
     var moneySavedPerMonth = (hasPriceData && monthlyVol > 0)
       ? Math.round(costSavedPerUnit * monthlyVol)
       : 0;
@@ -244,8 +296,8 @@
     var timeDownPct = (hasTimeData && custCycle > 0)
       ? Math.round(((timeSavedPerUnitSec / custCycle) * 100) * 10) / 10
       : 0;
-    var timeSavedPerLifeMin = hasTimeData && ourLife > 0
-      ? Math.round(((timeSavedPerUnitSec * ourLife) / 60) * 10) / 10
+    var timeSavedPerLifeMin = hasTimeData && ourTotalLife > 0
+      ? Math.round(((timeSavedPerUnitSec * ourTotalLife) / 60) * 10) / 10
       : 0;
     var timeSavedPerMonthMin = (hasTimeData && monthlyVol > 0)
       ? Math.round(((timeSavedPerUnitSec * monthlyVol) / 60) * 10) / 10
@@ -253,6 +305,23 @@
 
     return {
       hasPriceData: hasPriceData,
+      hasRegrind: hasRegrind,
+      hasCustRegrind: hasCustRegrind,
+      hasOurRegrind: hasOurRegrind,
+      custRegrindCount: custRegrindCount,
+      ourRegrindCount: ourRegrindCount,
+      custRegrindCost: custRegrindCost,
+      custRegrindLife: custRegrindLife,
+      ourRegrindCost: ourRegrindCost,
+      ourRegrindLife: ourRegrindLife,
+      custTotalCost: custTotalCost,
+      custTotalLife: custTotalLife,
+      ourTotalCost: ourTotalCost,
+      ourTotalLife: ourTotalLife,
+      newOnlyHasPrice: newOnlyHasPrice,
+      newOnlyCustCostPerUnit: newOnlyCustCostPerUnit,
+      newOnlyOurCostPerUnit: newOnlyOurCostPerUnit,
+      newOnlyCostDownPct: newOnlyCostDownPct,
       custCostPerUnit: custCostPerUnit,
       ourCostPerUnit: ourCostPerUnit,
       costSavedPerUnit: costSavedPerUnit,
@@ -413,6 +482,18 @@
       customerCycleTimeSec: sanitizeNonNeg(payload.customerCycleTimeSec),
       ourCycleTimeSec: sanitizeNonNeg(payload.ourCycleTimeSec),
       monthlyVolume: sanitizeNonNeg(payload.monthlyVolume),
+      custRegrind1Cost: sanitizeNonNeg(payload.custRegrind1Cost),
+      custRegrind1Life: sanitizeNonNeg(payload.custRegrind1Life),
+      custRegrind2Cost: sanitizeNonNeg(payload.custRegrind2Cost),
+      custRegrind2Life: sanitizeNonNeg(payload.custRegrind2Life),
+      custRegrind3Cost: sanitizeNonNeg(payload.custRegrind3Cost),
+      custRegrind3Life: sanitizeNonNeg(payload.custRegrind3Life),
+      ourRegrind1Cost: sanitizeNonNeg(payload.ourRegrind1Cost),
+      ourRegrind1Life: sanitizeNonNeg(payload.ourRegrind1Life),
+      ourRegrind2Cost: sanitizeNonNeg(payload.ourRegrind2Cost),
+      ourRegrind2Life: sanitizeNonNeg(payload.ourRegrind2Life),
+      ourRegrind3Cost: sanitizeNonNeg(payload.ourRegrind3Cost),
+      ourRegrind3Life: sanitizeNonNeg(payload.ourRegrind3Life),
       status: global.QAData.STATUS_META[payload.status] ? payload.status : 'Pending',
       priority: global.QAData.PRIORITY_META[payload.priority] ? payload.priority : 'Medium',
       score: sanitizeScore(payload.score),
@@ -529,6 +610,9 @@
     if (patch.customerCycleTimeSec !== undefined) target.customerCycleTimeSec = sanitizeNonNeg(patch.customerCycleTimeSec);
     if (patch.ourCycleTimeSec !== undefined) target.ourCycleTimeSec = sanitizeNonNeg(patch.ourCycleTimeSec);
     if (patch.monthlyVolume !== undefined) target.monthlyVolume = sanitizeNonNeg(patch.monthlyVolume);
+    REGRIND_FIELDS.forEach(function (key) {
+      if (patch[key] !== undefined) target[key] = sanitizeNonNeg(patch[key]);
+    });
 
     if (patch.status && global.QAData.STATUS_META[patch.status] && patch.status !== target.status) {
       changes.push('สถานะ: ' + target.status + ' → ' + patch.status);
@@ -606,6 +690,11 @@
     target.customerCycleTimeSec = sanitizeNonNeg(payload.customerCycleTimeSec);
     target.ourCycleTimeSec = sanitizeNonNeg(payload.ourCycleTimeSec);
     target.monthlyVolume = sanitizeNonNeg(payload.monthlyVolume);
+    REGRIND_FIELDS.forEach(function (key) {
+      if (payload[key] !== undefined) {
+        target[key] = sanitizeNonNeg(payload[key]);
+      }
+    });
     target.updatedAt = nowIso();
 
     var ct = getCostTimeAssessment(target);
@@ -1049,7 +1138,10 @@
       'ID', 'Customer', 'Product / Tool', 'SKU / Batch', 'Category', 'Test Type',
       'Workpiece Material', 'Cutting Condition',
       'Customer Tool Life', 'Achieved Tool Life', 'Unit', 'Tool Life Status', 'Achievement %',
-      'Customer Price (THB)', 'Our Price (THB)', 'Cost/Unit Old', 'Cost/Unit New', 'Cost Down %', 'Monthly Savings (THB)',
+      'Customer Price (THB)', 'Our Price (THB)',
+      'Cust Regrind Total Cost', 'Cust Regrind Total Life', 'Our Regrind Total Cost', 'Our Regrind Total Life',
+      'Cust Lifecycle Cost (THB)', 'Cust Lifecycle Life', 'Our Lifecycle Cost (THB)', 'Our Lifecycle Life',
+      'Cost/Unit Old', 'Cost/Unit New', 'Cost Down %', 'Monthly Savings (THB)',
       'Time Down %', 'Monthly Time Saved (min)',
       'QA Status', 'Priority', 'Score', 'Defect / Wear', 'Tester', 'Tested Date', 'Images Count'
     ];
@@ -1063,6 +1155,8 @@
         r.workpieceMaterial, r.cuttingCondition,
         r.customerToolLife, r.achievedToolLife, r.toolLifeUnit, tlLabel, tl.pct + '%',
         r.customerToolPrice || 0, r.ourToolPrice || 0,
+        ct.custRegrindCost || 0, ct.custRegrindLife || 0, ct.ourRegrindCost || 0, ct.ourRegrindLife || 0,
+        ct.custTotalCost || 0, ct.custTotalLife || 0, ct.ourTotalCost || 0, ct.ourTotalLife || 0,
         ct.hasPriceData ? ct.custCostPerUnit.toFixed(2) : '',
         ct.hasPriceData ? ct.ourCostPerUnit.toFixed(2) : '',
         ct.hasPriceData ? ct.costDownPct + '%' : '',

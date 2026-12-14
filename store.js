@@ -72,6 +72,7 @@
   var Cloud = global.QACloud || null;
   var cloudStatus = (Cloud && Cloud.isAvailable()) ? 'syncing' : 'offline';
   var cloudListeners = [];
+  var pendingWrites = 0;
 
   function notifyCloudChange() {
     cloudListeners.forEach(function (cb) {
@@ -89,19 +90,24 @@
   function isSchemaMissingErr(err) {
     if (!err) return false;
     var msg = String(err.message || '');
-    return err.status === 404 || err.code === 'PGRST202' || err.code === 'PGRST205' || err.code === '42P01' || msg.indexOf('Could not find') !== -1;
+    return err.status === 404 || err.code === 'PGRST202' || err.code === 'PGRST205' || err.code === '42P01' || err.code === '42501' || msg.indexOf('Could not find') !== -1 || msg.indexOf('permission denied') !== -1;
   }
 
   function pushCloud(promiseFactory) {
     if (!Cloud || !Cloud.isAvailable()) return;
+    pendingWrites++;
     try {
       Promise.resolve().then(promiseFactory).then(function () {
+        pendingWrites = Math.max(0, pendingWrites - 1);
         setCloudStatus('connected');
       }).catch(function (err) {
+        pendingWrites = Math.max(0, pendingWrites - 1);
         if (isSchemaMissingErr(err)) setCloudStatus('setup_needed');
         else setCloudStatus('offline');
       });
-    } catch (e) {}
+    } catch (e) {
+      pendingWrites = Math.max(0, pendingWrites - 1);
+    }
   }
 
   function saveState() {
@@ -1247,6 +1253,17 @@
     state = global.QAData.createSeedState();
     appendAudit(actor, 'RESET_DATA', 'SYSTEM', 'รีเซ็ตข้อมูลระบบกลับเป็นค่าเริ่มต้น');
     saveState();
+    pushCloud(function () { return Cloud.seedCollectionIfNeeded(state); });
+    return true;
+  }
+
+  function clearAllBusinessData() {
+    var actor = requireAdmin();
+    state.records = [];
+    state.visits = [];
+    appendAudit(actor, 'CLEAR_DATA', 'SYSTEM', 'ล้างข้อมูลทดสอบและนัดหมายตัวอย่างทั้งหมด (เริ่มใช้งานจริง)');
+    saveState();
+    pushCloud(function () { return Cloud.clearBusinessTables(); });
     return true;
   }
 
@@ -1276,8 +1293,12 @@
       setCloudStatus('offline');
       return Promise.resolve(false);
     }
+    if (pendingWrites > 0) {
+      return Promise.resolve(false);
+    }
     return Cloud.fetchAllData().then(function (data) {
-      if (data.records.length === 0 && data.visits.length === 0) {
+      if (pendingWrites > 0) return false;
+      if (data.records.length === 0 && data.visits.length === 0 && (!data.auditLogs || data.auditLogs.length === 0)) {
         var seed = global.QAData.createSeedState();
         return Cloud.seedCollectionIfNeeded(seed).then(function () {
           state.records = seed.records;
@@ -1457,6 +1478,7 @@
     exportCsv: exportCsv,
     exportJson: exportJson,
     importJson: importJson,
-    resetDemoData: resetDemoData
+    resetDemoData: resetDemoData,
+    clearAllBusinessData: clearAllBusinessData
   };
 })(typeof window !== 'undefined' ? window : globalThis);

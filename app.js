@@ -320,6 +320,7 @@
       $('nav-users-btn').classList.toggle('hidden', !isAdmin);
       $('import-json-label').classList.toggle('hidden', !isAdmin);
       $('reset-demo-btn').classList.toggle('hidden', !isAdmin);
+      if ($('clear-data-btn')) $('clear-data-btn').classList.toggle('hidden', !isAdmin);
       if (!isAdmin && ui.view === 'users') ui.view = 'dashboard';
     } else {
       if (ui.view !== 'dashboard' && ui.view !== 'records' && ui.view !== 'calendar') {
@@ -2293,6 +2294,23 @@
             Store.resetDemoData();
             closeDrawer();
             showToast(isEn() ? 'Demo data reset' : 'รีเซ็ตข้อมูลกลับเป็นค่าเริ่มต้นแล้ว', 'info');
+            renderCurrentView();
+          } catch (err) {
+            showToast(err.message, 'error');
+          }
+        }
+      });
+    }
+
+    if ($('clear-data-btn')) {
+      $('clear-data-btn').addEventListener('click', function () {
+        if (window.confirm(isEn()
+          ? 'Clear ALL sample test records and customer visits to start fresh? (User accounts will be kept.)'
+          : 'ต้องการล้างข้อมูลผลทดสอบและนัดหมายลูกค้าทั้งหมด เพื่อเริ่มใช้งานจริงใช่ไหม? (บัญชีผู้ใช้จะยังอยู่ครบ)')) {
+          try {
+            Store.clearAllBusinessData();
+            closeDrawer();
+            showToast(isEn() ? 'All records and visits cleared' : 'ล้างข้อมูลตัวอย่างทั้งหมดเรียบร้อย พร้อมเริ่มใช้งานจริง', 'success');
             renderCurrentView();
           } catch (err) {
             showToast(err.message, 'error');

@@ -137,6 +137,13 @@
     });
   }
 
+  function clearBusinessTables() {
+    return Promise.all([
+      request('/rest/v1/qa_records?id=not.is.null', { method: 'DELETE' }),
+      request('/rest/v1/qa_visits?id=not.is.null', { method: 'DELETE' })
+    ]);
+  }
+
   function insertAuditLog(entry) {
     return request('/rest/v1/qa_audit_logs?on_conflict=id', {
       method: 'POST',
@@ -174,6 +181,7 @@
     deleteRecord: deleteRecord,
     upsertVisit: upsertVisit,
     deleteVisit: deleteVisit,
+    clearBusinessTables: clearBusinessTables,
     insertAuditLog: insertAuditLog,
     seedCollectionIfNeeded: seedCollectionIfNeeded
   };

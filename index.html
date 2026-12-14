@@ -585,11 +585,12 @@
   <div id="user-modal" class="modal-backdrop hidden">
     <div class="modal-panel" style="max-width:480px;">
       <div class="modal-header">
-        <h3 data-i18n="newUser">+ เพิ่มผู้ใช้งานใหม่</h3>
+        <h3 id="user-modal-title" data-i18n="newUser">+ เพิ่มผู้ใช้งานใหม่</h3>
         <button type="button" class="btn btn-ghost btn-icon" data-close-modal="user-modal">✕</button>
       </div>
       <form id="user-form">
         <div class="modal-body">
+          <input type="hidden" id="usr-edit-id" />
           <div class="form-group">
             <label for="usr-name">ชื่อ-นามสกุล (Full Name) *</label>
             <input id="usr-name" class="form-control" type="text" required />
@@ -614,14 +615,14 @@
               <input id="usr-dept" class="form-control" type="text" value="Sales & Customer Portal" />
             </div>
             <div class="form-group">
-              <label for="usr-pass">รหัสผ่านเริ่มต้น (อย่างน้อย 4 ตัว) *</label>
+              <label id="usr-pass-label" for="usr-pass">รหัสผ่านเริ่มต้น (อย่างน้อย 4 ตัว) *</label>
               <input id="usr-pass" class="form-control" type="password" minlength="4" required />
             </div>
           </div>
         </div>
         <div class="modal-footer">
           <button type="button" class="btn btn-secondary" data-close-modal="user-modal" data-i18n="cancelBtn">ยกเลิก</button>
-          <button type="submit" class="btn btn-primary" data-i18n="saveBtn">สร้างบัญชี</button>
+          <button type="submit" id="user-submit-btn" class="btn btn-primary" data-i18n="saveBtn">สร้างบัญชี</button>
         </div>
       </form>
     </div>

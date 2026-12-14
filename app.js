@@ -307,9 +307,7 @@
     var isAdmin = user.role === 'Admin';
     var canEdit = user.role === 'Admin' || user.role === 'User' || user.role === 'Staff';
 
-    $('sidebar-avatar').textContent = (user.name || user.username).charAt(0).toUpperCase();
-    $('sidebar-user-name').textContent = user.name;
-    $('sidebar-user-role').textContent = user.role + ' · ' + (user.department || 'QA');
+    refreshSidebarUserChip();
 
     $('new-record-btn').classList.toggle('hidden', !canEdit);
     if ($('cal-new-visit-btn')) {
@@ -359,6 +357,14 @@
     $('page-subtitle').textContent = t(subKey);
   }
 
+  function refreshSidebarUserChip() {
+    var user = Store.getCurrentUser();
+    if (!user) return;
+    $('sidebar-avatar').textContent = (user.name || user.username).charAt(0).toUpperCase();
+    $('sidebar-user-name').textContent = user.name;
+    $('sidebar-user-role').textContent = user.role + ' · ' + (user.department || 'QA');
+  }
+
   function switchView(viewName) {
     var user = Store.getCurrentUser();
     if (!user) return;
@@ -381,6 +387,7 @@
     $('sidebar').classList.remove('open');
     if (viewName === 'users' && typeof Store.syncUsersAsync === 'function') {
       Store.syncUsersAsync().then(function () {
+        refreshSidebarUserChip();
         if (ui.view === 'users') renderUsersView();
       });
     }
@@ -996,17 +1003,19 @@
         ? '<span class="badge status-pass">' + (isEn() ? 'Active' : 'ใช้งานอยู่') + '</span>'
         : '<span class="badge status-fail">' + (isEn() ? 'Disabled' : 'ระงับใช้งาน') + '</span>';
 
+      var editUserBtn = '<button type="button" class="btn btn-secondary btn-sm" data-edit-user="' + escHtml(u.id) + '">✏️ ' + (isEn() ? 'Edit' : 'แก้ไข') + '</button>';
       var pwdBtn = '<button type="button" class="btn btn-secondary btn-sm" data-reset-password="' + escHtml(u.id) + '" data-reset-uname="' + escHtml(u.username) + '">🔑 ' + (isEn() ? 'Password' : 'เปลี่ยนรหัส') + '</button>';
       var delUserBtn = '<button type="button" class="btn btn-ghost btn-sm" style="color:#be123c;" data-delete-user="' + escHtml(u.id) + '" data-del-uname="' + escHtml(u.username) + '">🗑 ' + escHtml(t('deleteBtn')) + '</button>';
       var normalizedRole = u.role === 'Staff' ? 'User' : u.role;
 
       var roleSelect = isSelf
-        ? '<span style="font-size:12px;color:#627d98;margin-right:6px;">' + (isEn() ? 'Current Admin' : 'บัญชีปัจจุบัน') + '</span> ' + pwdBtn
+        ? '<span style="font-size:12px;color:#627d98;margin-right:6px;">' + (isEn() ? 'Current Admin' : 'บัญชีปัจจุบัน') + '</span> ' + editUserBtn + ' ' + pwdBtn
         : '<select class="quick-status-select" data-user-role-select="' + escHtml(u.id) + '">' +
             roles.map(function (rl) {
               return '<option value="' + rl + '"' + (normalizedRole === rl ? ' selected' : '') + '>' + rl + '</option>';
             }).join('') +
           '</select> ' +
+          editUserBtn + ' ' +
           '<button type="button" class="btn btn-ghost btn-sm" data-toggle-active="' + escHtml(u.id) + '" data-next-active="' + (!u.active) + '">' + (u.active ? (isEn() ? 'Disable' : 'ระงับ') : (isEn() ? 'Enable' : 'เปิดใช้')) + '</button> ' +
           pwdBtn + ' ' + delUserBtn;
 
@@ -1201,6 +1210,45 @@
       monthlyVolume: $('cost-monthly-vol').value
     };
     $('cost-live-result').innerHTML = buildCostSummaryHtml(previewRec);
+  }
+
+  function openUserModal(userId) {
+    if (!$('user-form') || !$('user-modal')) return;
+    $('user-form').reset();
+    var currentUser = Store.getCurrentUser();
+    var target = null;
+    if (userId) {
+      var list = Store.getUsers();
+      for (var i = 0; i < list.length; i++) {
+        if (list[i].id === userId) {
+          target = list[i];
+          break;
+        }
+      }
+    }
+    if (target) {
+      if ($('usr-edit-id')) $('usr-edit-id').value = target.id;
+      if ($('user-modal-title')) $('user-modal-title').textContent = (isEn() ? 'Edit User: ' : 'แก้ไขข้อมูลผู้ใช้งาน: ') + target.username;
+      if ($('user-submit-btn')) $('user-submit-btn').textContent = isEn() ? 'Save Changes' : 'บันทึกการแก้ไข';
+      $('usr-name').value = target.name || '';
+      $('usr-username').value = target.username || '';
+      $('usr-role').value = target.role === 'Staff' ? 'User' : target.role;
+      $('usr-role').disabled = Boolean(currentUser && currentUser.id === target.id);
+      $('usr-dept').value = target.department || '';
+      $('usr-pass').value = '';
+      $('usr-pass').required = false;
+      $('usr-pass').placeholder = isEn() ? 'Leave blank to keep unchanged' : 'เว้นว่างไว้หากไม่เปลี่ยนรหัสผ่าน';
+      if ($('usr-pass-label')) $('usr-pass-label').textContent = isEn() ? 'New Password (optional, min 4 chars)' : 'รหัสผ่านใหม่ (ไม่บังคับ, อย่างน้อย 4 ตัว)';
+    } else {
+      if ($('usr-edit-id')) $('usr-edit-id').value = '';
+      if ($('user-modal-title')) $('user-modal-title').textContent = t('newUser');
+      if ($('user-submit-btn')) $('user-submit-btn').textContent = isEn() ? 'Create Account' : 'สร้างบัญชี';
+      $('usr-role').disabled = false;
+      $('usr-pass').required = true;
+      $('usr-pass').placeholder = '';
+      if ($('usr-pass-label')) $('usr-pass-label').textContent = isEn() ? 'Initial Password (min 4 chars) *' : 'รหัสผ่านเริ่มต้น (อย่างน้อย 4 ตัว) *';
+    }
+    $('user-modal').classList.remove('hidden');
   }
 
   function closeModal(id) {
@@ -1720,8 +1768,7 @@
 
     if ($('new-user-btn')) {
       $('new-user-btn').addEventListener('click', function () {
-        if ($('user-form')) $('user-form').reset();
-        if ($('user-modal')) $('user-modal').classList.remove('hidden');
+        openUserModal(null);
       });
     }
 
@@ -2008,6 +2055,33 @@
     if ($('user-form')) {
       $('user-form').addEventListener('submit', function (e) {
         e.preventDefault();
+        var editId = $('usr-edit-id') ? $('usr-edit-id').value.trim() : '';
+        if (editId) {
+          var newPass = $('usr-pass').value;
+          if (newPass && newPass.length < 4) {
+            showToast(isEn() ? 'Password must be at least 4 characters' : 'รหัสผ่านต้องมีอย่างน้อย 4 ตัวอักษร', 'error');
+            return;
+          }
+          var updUserFn = (typeof Store.updateUserAsync === 'function') ? Store.updateUserAsync : function (id, p) { return Promise.resolve(Store.updateUser(id, p)); };
+          Promise.resolve().then(function () {
+            var patch = {
+              name: $('usr-name').value,
+              username: $('usr-username').value,
+              department: $('usr-dept').value
+            };
+            if (!$('usr-role').disabled) patch.role = $('usr-role').value;
+            if (newPass) patch.newPassword = newPass;
+            return updUserFn(editId, patch);
+          }).then(function (updated) {
+            closeModal('user-modal');
+            refreshSidebarUserChip();
+            showToast((isEn() ? 'Updated user ' : 'อัปเดตข้อมูลบัญชี ') + updated.name, 'success');
+            renderCurrentView();
+          }).catch(function (err) {
+            showToast(err.message, 'error');
+          });
+          return;
+        }
         var fn = (typeof Store.createUserAsync === 'function') ? Store.createUserAsync : function (p) { return Promise.resolve(Store.createUser(p)); };
         Promise.resolve().then(function () {
           return fn({
@@ -2153,6 +2227,12 @@
             showToast(err.message, 'error');
           }
         }
+        return;
+      }
+
+      var editUserBtn = e.target.closest('[data-edit-user]');
+      if (editUserBtn) {
+        openUserModal(editUserBtn.getAttribute('data-edit-user'));
         return;
       }
 

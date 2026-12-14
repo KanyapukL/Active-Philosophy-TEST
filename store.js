@@ -843,6 +843,34 @@
     }
 
     var changes = [];
+    if (patch.name !== undefined) {
+      var nextName = String(patch.name || '').trim();
+      if (!nextName) throw new Error('กรุณาระบุชื่อ-นามสกุล');
+      if (nextName !== target.name) {
+        changes.push('ชื่อ: ' + target.name + ' → ' + nextName);
+        target.name = nextName;
+      }
+    }
+    if (patch.username !== undefined) {
+      var nextUsername = String(patch.username || '').trim().toLowerCase();
+      if (!nextUsername) throw new Error('กรุณาระบุ Username');
+      for (var uIdx = 0; uIdx < state.users.length; uIdx++) {
+        if (state.users[uIdx].id !== target.id && state.users[uIdx].username.toLowerCase() === nextUsername) {
+          throw new Error('ชื่อผู้ใช้ "' + nextUsername + '" มีอยู่ในระบบแล้ว');
+        }
+      }
+      if (nextUsername !== target.username) {
+        changes.push('Username: ' + target.username + ' → ' + nextUsername);
+        target.username = nextUsername;
+      }
+    }
+    if (patch.department !== undefined) {
+      var nextDept = String(patch.department || '').trim();
+      if (nextDept !== (target.department || '')) {
+        changes.push('แผนก: ' + (target.department || '-') + ' → ' + (nextDept || '-'));
+        target.department = nextDept;
+      }
+    }
     if (patch.role && (patch.role === 'Admin' || patch.role === 'User' || patch.role === 'Viewer') && patch.role !== target.role) {
       changes.push('สิทธิ์: ' + target.role + ' → ' + patch.role);
       target.role = patch.role;
@@ -1391,6 +1419,9 @@
       return Promise.resolve(updated);
     }
     var cloudPatch = {};
+    if (patch.name !== undefined) cloudPatch.name = updated.name;
+    if (patch.username !== undefined) cloudPatch.username = updated.username;
+    if (patch.department !== undefined) cloudPatch.department = updated.department;
     if (patch.role) cloudPatch.role = patch.role;
     if (typeof patch.active === 'boolean') cloudPatch.active = patch.active;
     if (patch.newPassword && String(patch.newPassword).length >= 4) {
@@ -1400,7 +1431,17 @@
       if (!res || !res.ok) {
         throw new Error((res && res.error) || 'ไม่สามารถอัปเดตบัญชีบน Cloud ได้');
       }
-      return updated;
+      if (res.user) {
+        var profileMismatch = (cloudPatch.name !== undefined && res.user.name !== cloudPatch.name) ||
+          (cloudPatch.username !== undefined && res.user.username !== cloudPatch.username) ||
+          (cloudPatch.department !== undefined && (res.user.department || '') !== cloudPatch.department);
+        if (profileMismatch) {
+          throw new Error('กรุณารันคำสั่ง SQL อัปเดต qa_update_user ใน Supabase SQL Editor ก่อน เพื่อให้บันทึกชื่อ/แผนกขึ้น Cloud ได้');
+        }
+        upsertLocalUserCache(res.user);
+        saveState();
+      }
+      return clone(res.user || updated);
     });
   }
 

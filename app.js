@@ -95,7 +95,7 @@
   }
 
   function roleBadge(role) {
-    var css = role === 'Admin' ? 'role-admin' : (role === 'Viewer' ? 'role-viewer' : 'role-staff');
+    var css = role === 'Admin' ? 'role-admin' : (role === 'Viewer' ? 'role-viewer' : 'role-user');
     return '<span class="badge ' + css + '">' + escHtml(role) + '</span>';
   }
 
@@ -111,7 +111,7 @@
   function canEditCurrentUser() {
     var user = Store.getCurrentUser();
     if (!user) return false;
-    return user.role === 'Admin' || user.role === 'Staff';
+    return user.role === 'Admin' || user.role === 'User' || user.role === 'Staff';
   }
 
   /* ---------- Language & Static Translations ---------- */
@@ -275,7 +275,7 @@
     $('app-shell').classList.remove('hidden');
 
     var isAdmin = user.role === 'Admin';
-    var canEdit = user.role === 'Admin' || user.role === 'Staff';
+    var canEdit = user.role === 'Admin' || user.role === 'User' || user.role === 'Staff';
 
     $('sidebar-avatar').textContent = (user.name || user.username).charAt(0).toUpperCase();
     $('sidebar-user-name').textContent = user.name;
@@ -885,6 +885,7 @@
     DELETE_RECORD: { icon: '✕', bg: '#fff1f2', color: '#be123c' },
     CREATE_USER: { icon: '👤', bg: '#ecfdf5', color: '#047857' },
     UPDATE_USER: { icon: '⚙', bg: '#f1f5f9', color: '#475569' },
+    DELETE_USER: { icon: '🗑', bg: '#fff1f2', color: '#be123c' },
     LOGIN: { icon: '→', bg: '#e0f2fe', color: '#0369a1' },
     LOGOUT: { icon: '←', bg: '#f1f5f9', color: '#64748b' },
     EXPORT_CSV: { icon: '↓', bg: '#f1f5f9', color: '#334155' },
@@ -943,7 +944,7 @@
     if (!tbody) return;
     var currentUser = Store.getCurrentUser();
     var users = Store.getUsers();
-    var roles = ['Viewer', 'Staff', 'Admin'];
+    var roles = ['Viewer', 'User', 'Admin'];
 
     tbody.innerHTML = users.map(function (u) {
       var isSelf = currentUser && currentUser.id === u.id;
@@ -952,16 +953,18 @@
         : '<span class="badge status-fail">' + (isEn() ? 'Disabled' : 'ระงับใช้งาน') + '</span>';
 
       var pwdBtn = '<button type="button" class="btn btn-secondary btn-sm" data-reset-password="' + escHtml(u.id) + '" data-reset-uname="' + escHtml(u.username) + '">🔑 ' + (isEn() ? 'Password' : 'เปลี่ยนรหัส') + '</button>';
+      var delUserBtn = '<button type="button" class="btn btn-ghost btn-sm" style="color:#be123c;" data-delete-user="' + escHtml(u.id) + '" data-del-uname="' + escHtml(u.username) + '">🗑 ' + escHtml(t('deleteBtn')) + '</button>';
+      var normalizedRole = u.role === 'Staff' ? 'User' : u.role;
 
       var roleSelect = isSelf
         ? '<span style="font-size:12px;color:#627d98;margin-right:6px;">' + (isEn() ? 'Current Admin' : 'บัญชีปัจจุบัน') + '</span> ' + pwdBtn
         : '<select class="quick-status-select" data-user-role-select="' + escHtml(u.id) + '">' +
             roles.map(function (rl) {
-              return '<option value="' + rl + '"' + (u.role === rl ? ' selected' : '') + '>' + rl + '</option>';
+              return '<option value="' + rl + '"' + (normalizedRole === rl ? ' selected' : '') + '>' + rl + '</option>';
             }).join('') +
           '</select> ' +
           '<button type="button" class="btn btn-ghost btn-sm" data-toggle-active="' + escHtml(u.id) + '" data-next-active="' + (!u.active) + '">' + (u.active ? (isEn() ? 'Disable' : 'ระงับ') : (isEn() ? 'Enable' : 'เปิดใช้')) + '</button> ' +
-          pwdBtn;
+          pwdBtn + ' ' + delUserBtn;
 
       return (
         '<tr>' +
@@ -2096,6 +2099,22 @@
           try {
             Store.updateUser(uid, { newPassword: nextPass });
             showToast((isEn() ? 'Password updated for ' : 'เปลี่ยนรหัสผ่านสำเร็จสำหรับ ') + uname, 'success');
+          } catch (err) {
+            showToast(err.message, 'error');
+          }
+        }
+        return;
+      }
+
+      var delUserBtn = e.target.closest('[data-delete-user]');
+      if (delUserBtn) {
+        var delUid = delUserBtn.getAttribute('data-delete-user');
+        var delUname = delUserBtn.getAttribute('data-del-uname');
+        if (window.confirm((isEn() ? 'Delete user ' : 'ยืนยันการลบบัญชีผู้ใช้ ') + delUname + '?')) {
+          try {
+            Store.deleteUser(delUid);
+            showToast((isEn() ? 'Deleted user ' : 'ลบบัญชีผู้ใช้ ') + delUname + (isEn() ? '' : ' แล้ว'), 'info');
+            renderUsersView();
           } catch (err) {
             showToast(err.message, 'error');
           }

@@ -44,7 +44,7 @@
       pageAuditTitle: 'ประวัติการใช้งานและ Audit Log',
       pageAuditSub: 'ติดตามทุกการแก้ไข สถานะ การคำนวณราคา และกิจกรรมในระบบ',
       pageUsersTitle: 'จัดการผู้ใช้งาน (Admin)',
-      pageUsersSub: 'เพิ่มบัญชีผู้ใช้ กำหนดสิทธิ์ Admin / Staff / Viewer และเปิด-ปิดการใช้งาน',
+      pageUsersSub: 'เพิ่มบัญชี ลบผู้ใช้ กำหนดสิทธิ์ Admin / User / Viewer และเปลี่ยนรหัสผ่าน',
 
       userPortalTitle: 'พอร์ทัลผู้ใช้งาน (User Portal)',
       userPortalSub: 'ดูสรุปผลการทดสอบ Drill, Tool Life, Cost Down และดาวน์โหลดรายงาน',
@@ -193,7 +193,7 @@
       pageAuditTitle: 'Activity History & Audit Log',
       pageAuditSub: 'Full trace of edits, status changes, price calculations, and user actions',
       pageUsersTitle: 'User Management (Admin)',
-      pageUsersSub: 'Create accounts and manage Admin / Staff / Viewer roles and account status',
+      pageUsersSub: 'Add/delete users, assign Admin / User / Viewer roles, and reset passwords',
 
       userPortalTitle: 'User Portal (View & Track)',
       userPortalSub: 'Browse Drill Trial Results, Tool Life Achievement, Cost Down & Export Reports',

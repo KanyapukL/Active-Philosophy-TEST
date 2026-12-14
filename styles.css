@@ -286,7 +286,7 @@ textarea.form-control {
 .priority-low { color: #475569; background: #f1f5f9; border-color: #cbd5e1; }
 
 .role-admin { color: #0369a1; background: #e0f2fe; border-color: #7dd3fc; }
-.role-staff { color: #0f766e; background: #ccfbf1; border-color: #99f6e4; }
+.role-user, .role-staff { color: #0f766e; background: #ccfbf1; border-color: #99f6e4; }
 .role-viewer { color: #4338ca; background: #eef2ff; border-color: #c7d2fe; }
 
 .tl-achieved { color: #047857; background: #ecfdf5; border-color: #a7f3d0; }

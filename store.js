@@ -5,7 +5,7 @@
 (function (global) {
   'use strict';
 
-  var STORAGE_KEY = 'qa_pulse_state_v4';
+  var STORAGE_KEY = 'qa_pulse_state_v5';
   var SESSION_KEY = 'qa_pulse_session_v1';
 
   function createMemoryStorage() {
@@ -98,7 +98,7 @@
 
   function requireEditor() {
     var user = requireAuth();
-    if (user.role !== 'Admin' && user.role !== 'Staff') {
+    if (user.role !== 'Admin' && user.role !== 'User' && user.role !== 'Staff') {
       throw new Error('บัญชีผู้ใช้งานทั่วไป (Viewer) สามารถดูและดาวน์โหลดรายงานได้เท่านั้น');
     }
     return user;
@@ -744,7 +744,7 @@
     var username = String(payload.username || '').trim().toLowerCase();
     var name = String(payload.name || '').trim();
     var password = String(payload.password || '');
-    var role = (payload.role === 'Admin' || payload.role === 'Viewer') ? payload.role : 'Staff';
+    var role = (payload.role === 'Admin' || payload.role === 'Viewer') ? payload.role : 'User';
     var department = String(payload.department || 'QA Team').trim();
 
     if (!username || !name || password.length < 4) {
@@ -793,7 +793,7 @@
     }
 
     var changes = [];
-    if (patch.role && (patch.role === 'Admin' || patch.role === 'Staff' || patch.role === 'Viewer') && patch.role !== target.role) {
+    if (patch.role && (patch.role === 'Admin' || patch.role === 'User' || patch.role === 'Viewer') && patch.role !== target.role) {
       changes.push('สิทธิ์: ' + target.role + ' → ' + patch.role);
       target.role = patch.role;
     }
@@ -811,6 +811,22 @@
       saveState();
     }
     return clone(target);
+  }
+
+  function deleteUser(userId) {
+    var actor = requireAdmin();
+    if (userId === actor.id) {
+      throw new Error('ไม่สามารถลบบัญชีตัวเองที่กำลังใช้งานอยู่ได้');
+    }
+    for (var i = 0; i < state.users.length; i++) {
+      if (state.users[i].id === userId) {
+        var removed = state.users.splice(i, 1)[0];
+        appendAudit(actor, 'DELETE_USER', removed.id, 'ลบบัญชีผู้ใช้ ' + removed.username + ' (' + removed.role + ')');
+        saveState();
+        return true;
+      }
+    }
+    throw new Error('ไม่พบผู้ใช้งานที่ต้องการลบ');
   }
 
   function getAuditLogs(targetId) {
@@ -1214,6 +1230,7 @@
     getUsers: getUsers,
     createUser: createUser,
     updateUser: updateUser,
+    deleteUser: deleteUser,
     getAuditLogs: getAuditLogs,
     getAnalytics: getAnalytics,
     exportCsv: exportCsv,

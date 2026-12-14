@@ -163,7 +163,7 @@
         username: 'staff',
         passwordHash: sha256Hex('staff123'),
         name: 'ธนกร วัฒนชัย',
-        role: 'Staff',
+        role: 'User',
         department: 'Cutting Tool Test Engineer',
         active: true,
         lastLogin: '2026-12-14T09:10:00+07:00'
@@ -173,7 +173,7 @@
         username: 'staff2',
         passwordHash: sha256Hex('staff123'),
         name: 'พิมพ์ชนก ศรีสุวรรณ',
-        role: 'Staff',
+        role: 'User',
         department: 'Metallurgy & Wear Lab',
         active: true,
         lastLogin: '2026-12-13T16:30:00+07:00'

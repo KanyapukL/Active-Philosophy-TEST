@@ -1,0 +1,2147 @@
+/* ==========================================================================
+   QA Pulse — Active Philosophy (Thailand) Co., Ltd.
+   Bilingual Controller (TH/EN), Dual-Portal (Admin & User), Cost & Time Down
+   ========================================================================== */
+(function () {
+  'use strict';
+
+  var Data = window.QAData;
+  var Store = window.QAStore;
+  var Charts = window.QACharts;
+  var I18n = window.QAI18n;
+
+  var PORTAL_MODE = (document.body && document.body.getAttribute('data-portal')) || 'admin';
+
+  var ui = {
+    view: 'dashboard',
+    statusFilter: 'ALL',
+    customerFilter: 'ALL',
+    toolLifeFilter: 'ALL',
+    categoryFilter: 'ALL',
+    searchQuery: '',
+    sortBy: 'date_desc',
+    auditSearch: '',
+    auditAction: 'ALL',
+    drawerRecordId: null,
+    drawerVisitId: null,
+    modalImages: [],
+    calYear: new Date().getFullYear(),
+    calMonth: new Date().getMonth(),
+    visitsSearch: '',
+    visitsStatusFilter: 'ALL'
+  };
+
+  function $(id) {
+    return document.getElementById(id);
+  }
+
+  function t(key) {
+    return I18n ? I18n.t(key) : key;
+  }
+
+  function isEn() {
+    return I18n && I18n.getLang() === 'en';
+  }
+
+  function escHtml(str) {
+    return String(str === null || str === undefined ? '' : str)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  }
+
+  function formatDateTime(iso) {
+    if (!iso) return '-';
+    var d = new Date(iso);
+    if (isNaN(d.getTime())) return escHtml(iso);
+    return d.toLocaleString(isEn() ? 'en-US' : 'th-TH', {
+      year: 'numeric',
+      month: 'short',
+      day: 'numeric',
+      hour: '2-digit',
+      minute: '2-digit'
+    });
+  }
+
+  function formatNum(n, decimals) {
+    var num = Number(n || 0);
+    if (typeof decimals === 'number') {
+      return num.toLocaleString(undefined, { minimumFractionDigits: decimals, maximumFractionDigits: decimals });
+    }
+    return num.toLocaleString();
+  }
+
+  function showToast(msg, type) {
+    var container = $('toast-container');
+    var toast = document.createElement('div');
+    toast.className = 'toast toast-' + (type || 'info');
+    toast.textContent = msg;
+    container.appendChild(toast);
+    setTimeout(function () {
+      if (toast.parentNode) toast.parentNode.removeChild(toast);
+    }, 3200);
+  }
+
+  function statusBadge(status) {
+    var meta = Data.STATUS_META[status] || Data.STATUS_META['Pending'];
+    return '<span class="badge ' + meta.css + '"><span class="badge-dot"></span>' + escHtml(meta.short) + '</span>';
+  }
+
+  function priorityBadge(priority) {
+    var meta = Data.PRIORITY_META[priority] || Data.PRIORITY_META['Medium'];
+    return '<span class="badge ' + meta.css + '">' + escHtml(priority) + '</span>';
+  }
+
+  function roleBadge(role) {
+    var css = role === 'Admin' ? 'role-admin' : (role === 'Viewer' ? 'role-viewer' : 'role-staff');
+    return '<span class="badge ' + css + '">' + escHtml(role) + '</span>';
+  }
+
+  function toolLifeBadge(rec) {
+    var tl = Store.getToolLifeAssessment(rec);
+    var cls = tl.state === 'achieved'
+      ? 'tl-achieved'
+      : (tl.state === 'not_achieved' ? 'tl-not-achieved' : (tl.state === 'testing' ? 'tl-testing' : 'tl-none'));
+    var prefix = tl.state === 'achieved' ? '✓ ' : (tl.state === 'not_achieved' ? '✕ ' : '');
+    return '<span class="badge ' + cls + '">' + prefix + escHtml(tl.label) + '</span>';
+  }
+
+  function canEditCurrentUser() {
+    var user = Store.getCurrentUser();
+    if (!user) return false;
+    return user.role === 'Admin' || user.role === 'Staff';
+  }
+
+  /* ---------- Language & Static Translations ---------- */
+  function applyLanguage() {
+    var lang = I18n.getLang();
+    document.documentElement.lang = lang;
+
+    document.querySelectorAll('.lang-btn[data-set-lang]').forEach(function (btn) {
+      btn.classList.toggle('active', btn.getAttribute('data-set-lang') === lang);
+    });
+
+    document.querySelectorAll('[data-i18n]').forEach(function (el) {
+      el.textContent = t(el.getAttribute('data-i18n'));
+    });
+
+    document.querySelectorAll('[data-i18n-ph]').forEach(function (el) {
+      el.setAttribute('placeholder', t(el.getAttribute('data-i18n-ph')));
+    });
+
+    populateFilterDropdownTexts();
+    if (Store.getCurrentUser()) {
+      updateTopbarHeaders();
+      renderCurrentView();
+    }
+  }
+
+  function populateFilterDropdownTexts() {
+    var tlSel = $('records-toollife-filter');
+    if (tlSel) {
+      var prevTl = tlSel.value || ui.toolLifeFilter;
+      tlSel.innerHTML =
+        '<option value="ALL">' + escHtml(t('allToolLife')) + '</option>' +
+        '<option value="achieved">' + escHtml(t('tlAchievedOpt')) + '</option>' +
+        '<option value="not_achieved">' + escHtml(t('tlNotAchievedOpt')) + '</option>' +
+        '<option value="testing">' + escHtml(t('tlTestingOpt')) + '</option>';
+      tlSel.value = prevTl;
+    }
+
+    var sortSel = $('records-sort');
+    if (sortSel) {
+      var prevSort = sortSel.value || ui.sortBy;
+      sortSel.innerHTML =
+        '<option value="date_desc">' + escHtml(t('sortDateDesc')) + '</option>' +
+        '<option value="tl_pct_desc">' + escHtml(t('sortTlDesc')) + '</option>' +
+        '<option value="cost_pct_desc">' + escHtml(t('sortCostDesc')) + '</option>' +
+        '<option value="score_desc">' + escHtml(t('sortScoreDesc')) + '</option>';
+      sortSel.value = prevSort;
+    }
+
+    var catFilter = $('records-category-filter');
+    if (catFilter) {
+      var prevCat = catFilter.value || ui.categoryFilter;
+      catFilter.innerHTML = '<option value="ALL">' + escHtml(t('allToolTypes')) + '</option>' +
+        Data.CATEGORIES.map(function (c) {
+          return '<option value="' + escHtml(c) + '">' + escHtml(c) + '</option>';
+        }).join('');
+      catFilter.value = prevCat;
+    }
+  }
+
+  function populateSelectOptions() {
+    populateFilterDropdownTexts();
+    var recCat = $('rec-category');
+    var recType = $('rec-test-type');
+    if (recCat) {
+      recCat.innerHTML = Data.CATEGORIES.map(function (c) {
+        return '<option value="' + escHtml(c) + '">' + escHtml(c) + '</option>';
+      }).join('');
+    }
+    if (recType) {
+      recType.innerHTML = Data.TEST_TYPES.map(function (tp) {
+        return '<option value="' + escHtml(tp) + '">' + escHtml(tp) + '</option>';
+      }).join('');
+    }
+  }
+
+  function refreshCustomerLists() {
+    var customers = Store.getCustomers();
+    var filterSel = $('records-customer-filter');
+    if (filterSel) {
+      filterSel.innerHTML = '<option value="ALL">' + escHtml(t('allCustomers')) + ' (' + customers.length + ')</option>' +
+        customers.map(function (c) {
+          return '<option value="' + escHtml(c) + '">' + escHtml(c) + '</option>';
+        }).join('');
+      filterSel.value = customers.indexOf(ui.customerFilter) !== -1 ? ui.customerFilter : 'ALL';
+    }
+
+    var datalist = $('customer-datalist');
+    if (datalist) {
+      datalist.innerHTML = customers.map(function (c) {
+        return '<option value="' + escHtml(c) + '"></option>';
+      }).join('');
+    }
+  }
+
+  /* ---------- Image Resize & Lightbox ---------- */
+  function resizeAndReadImage(file, callback) {
+    var reader = new FileReader();
+    reader.onload = function () {
+      var rawUrl = String(reader.result || '');
+      if (file.type === 'image/svg+xml' || typeof Image === 'undefined') {
+        callback({ name: file.name, caption: file.name, dataUrl: rawUrl });
+        return;
+      }
+      var img = new Image();
+      img.onload = function () {
+        try {
+          var maxDim = 960;
+          var w = img.width;
+          var h = img.height;
+          if (w > maxDim || h > maxDim) {
+            if (w >= h) {
+              h = Math.round((h * maxDim) / w);
+              w = maxDim;
+            } else {
+              w = Math.round((w * maxDim) / h);
+              h = maxDim;
+            }
+          }
+          var canvas = document.createElement('canvas');
+          canvas.width = w;
+          canvas.height = h;
+          var ctx = canvas.getContext('2d');
+          ctx.drawImage(img, 0, 0, w, h);
+          var compressed = canvas.toDataURL('image/jpeg', 0.78);
+          callback({ name: file.name, caption: file.name, dataUrl: compressed });
+        } catch (err) {
+          callback({ name: file.name, caption: file.name, dataUrl: rawUrl });
+        }
+      };
+      img.onerror = function () {
+        callback({ name: file.name, caption: file.name, dataUrl: rawUrl });
+      };
+      img.src = rawUrl;
+    };
+    reader.readAsDataURL(file);
+  }
+
+  function openLightbox(dataUrl, caption) {
+    $('lightbox-img').src = dataUrl;
+    $('lightbox-meta').textContent = caption || 'Inspection Image';
+    $('lightbox-modal').classList.remove('hidden');
+  }
+
+  function closeLightbox() {
+    $('lightbox-modal').classList.add('hidden');
+    $('lightbox-img').src = '';
+  }
+
+  /* ---------- Auth & Shell ---------- */
+  function syncAuthView() {
+    var user = Store.getCurrentUser();
+    if (!user) {
+      $('login-screen').classList.remove('hidden');
+      $('app-shell').classList.add('hidden');
+      $('login-error').classList.add('hidden');
+      return;
+    }
+
+    $('login-screen').classList.add('hidden');
+    $('app-shell').classList.remove('hidden');
+
+    var isAdmin = user.role === 'Admin';
+    var canEdit = user.role === 'Admin' || user.role === 'Staff';
+
+    $('sidebar-avatar').textContent = (user.name || user.username).charAt(0).toUpperCase();
+    $('sidebar-user-name').textContent = user.name;
+    $('sidebar-user-role').textContent = user.role + ' · ' + (user.department || 'QA');
+
+    $('new-record-btn').classList.toggle('hidden', !canEdit);
+    if ($('cal-new-visit-btn')) {
+      $('cal-new-visit-btn').classList.toggle('hidden', !canEdit);
+    }
+
+    if (PORTAL_MODE === 'admin') {
+      $('nav-users-btn').classList.toggle('hidden', !isAdmin);
+      $('import-json-label').classList.toggle('hidden', !isAdmin);
+      $('reset-demo-btn').classList.toggle('hidden', !isAdmin);
+      if (!isAdmin && ui.view === 'users') ui.view = 'dashboard';
+    } else {
+      if (ui.view !== 'dashboard' && ui.view !== 'records' && ui.view !== 'calendar') {
+        ui.view = 'dashboard';
+      }
+    }
+
+    switchView(ui.view);
+  }
+
+  function updateTopbarHeaders() {
+    var titleKey = 'pageDashboardTitle';
+    var subKey = PORTAL_MODE === 'user' ? 'userPortalSub' : 'pageDashboardSub';
+    if (ui.view === 'records') {
+      titleKey = 'pageRecordsTitle';
+      subKey = 'pageRecordsSub';
+    } else if (ui.view === 'calendar') {
+      titleKey = 'pageCalendarTitle';
+      subKey = 'pageCalendarSub';
+    } else if (ui.view === 'audit') {
+      titleKey = 'pageAuditTitle';
+      subKey = 'pageAuditSub';
+    } else if (ui.view === 'users') {
+      titleKey = 'pageUsersTitle';
+      subKey = 'pageUsersSub';
+    }
+    $('page-title').textContent = t(titleKey);
+    $('page-subtitle').textContent = t(subKey);
+  }
+
+  function switchView(viewName) {
+    var user = Store.getCurrentUser();
+    if (!user) return;
+    if (viewName === 'users' && (user.role !== 'Admin' || PORTAL_MODE === 'user')) {
+      showToast(isEn() ? 'Admin access required' : 'เฉพาะ Admin เท่านั้นที่เข้าถึงหน้าจัดการผู้ใช้ได้', 'error');
+      return;
+    }
+
+    ui.view = viewName;
+    document.querySelectorAll('.nav-item[data-view]').forEach(function (btn) {
+      btn.classList.toggle('active', btn.getAttribute('data-view') === viewName);
+    });
+    document.querySelectorAll('.view-section').forEach(function (sec) {
+      sec.classList.add('hidden');
+    });
+    var activeSection = $('view-' + viewName);
+    if (activeSection) activeSection.classList.remove('hidden');
+
+    updateTopbarHeaders();
+    $('sidebar').classList.remove('open');
+    renderCurrentView();
+  }
+
+  function renderCurrentView() {
+    var records = Store.getRecords();
+    var visits = Store.getVisits();
+    $('nav-records-count').textContent = records.length;
+    if ($('nav-visits-count')) $('nav-visits-count').textContent = visits.length;
+    refreshCustomerLists();
+
+    if (ui.view === 'dashboard') renderDashboard(records);
+    else if (ui.view === 'records') renderRecordsView(records);
+    else if (ui.view === 'calendar') renderCalendarView(visits, records);
+    else if (ui.view === 'audit') renderAuditView();
+    else if (ui.view === 'users') renderUsersView();
+
+    if (ui.drawerRecordId) {
+      renderDrawerContent(ui.drawerRecordId);
+    } else if (ui.drawerVisitId) {
+      renderVisitDrawerContent(ui.drawerVisitId);
+    }
+  }
+
+  /* ---------- View: Dashboard ---------- */
+  function renderDashboard(records) {
+    var analytics = Store.getAnalytics(records);
+    var failedAndRetest = analytics.counts['Fail'] + analytics.counts['Re-test'];
+    var activePending = analytics.counts['In Progress'] + analytics.counts['Pending'];
+    var en = isEn();
+
+    $('kpi-grid').innerHTML =
+      '<div class="kpi-card">' +
+        '<div class="kpi-label"><span>' + escHtml(t('kpiTotal')) + '</span><span>🛠</span></div>' +
+        '<div class="kpi-value">' + analytics.total + '</div>' +
+        '<div class="kpi-foot">' + escHtml(t('kpiAvgScore')) + ' <b>' + analytics.avgScore + '/100</b></div>' +
+      '</div>' +
+      '<div class="kpi-card">' +
+        '<div class="kpi-label"><span>' + escHtml(t('kpiAchieved')) + '</span><span style="color:#047857;">🎯</span></div>' +
+        '<div class="kpi-value" style="color:#047857;">' + analytics.toolLife.achievementRate + '%</div>' +
+        '<div class="kpi-foot">' + escHtml(t('kpiAchievedFoot')) + ' <b>' + analytics.toolLife.achieved + '/' + analytics.toolLife.evaluatedTotal + '</b> ' + escHtml(t('kpiCases')) + ' (' + escHtml(t('kpiAvgTarget')) + ' ' + analytics.toolLife.avgVsTargetPct + '%)</div>' +
+      '</div>' +
+      '<div class="kpi-card">' +
+        '<div class="kpi-label"><span>' + escHtml(t('kpiCostDown')) + '</span><span style="color:#0284c7;">💰</span></div>' +
+        '<div class="kpi-value" style="color:#0284c7;">-' + analytics.costStats.avgCostDownPct + '%</div>' +
+        '<div class="kpi-foot">' + escHtml(t('kpiCostDownFoot')) + ' <b>-' + analytics.costStats.avgTimeDownPct + '%</b> · ฿' + formatNum(analytics.costStats.totalMonthlySavings) + (en ? '/mo' : '/เดือน') + '</div>' +
+      '</div>' +
+      '<div class="kpi-card">' +
+        '<div class="kpi-label"><span>' + escHtml(t('kpiActive')) + '</span><span style="color:#be123c;">◷</span></div>' +
+        '<div class="kpi-value" style="color:#0369a1;">' + (activePending + failedAndRetest) + '</div>' +
+        '<div class="kpi-foot">Fail/Re-test <b>' + failedAndRetest + '</b> · ' + (en ? 'Active ' : 'กำลังทำ/รอ ') + '<b>' + activePending + '</b></div>' +
+      '</div>';
+
+    Charts.renderStatusDonut($('chart-donut'), analytics, function (selectedStatus) {
+      ui.statusFilter = selectedStatus;
+      switchView('records');
+    });
+    Charts.renderToolLifeComparison($('chart-toollife'), analytics, function (recId) {
+      openDrawer(recId);
+    });
+    Charts.renderCategoryChart($('chart-category'), analytics);
+    Charts.renderDefectSummary($('chart-defects'), analytics);
+    Charts.renderTimelineChart($('chart-timeline'), analytics);
+
+    var urgent = records.filter(function (r) {
+      var tl = Store.getToolLifeAssessment(r);
+      return r.status === 'Fail' || r.status === 'Re-test' || tl.state === 'not_achieved' || (r.priority === 'High' && r.status !== 'Pass');
+    }).slice(0, 5);
+
+    if (!urgent.length) {
+      $('dashboard-priority-table').innerHTML = '<div class="empty-state">' + escHtml(t('emptyUrgent')) + '</div>';
+      return;
+    }
+
+    $('dashboard-priority-table').innerHTML =
+      '<table><thead><tr>' +
+      '<th>' + escHtml(t('colCode')) + '</th>' +
+      '<th>' + escHtml(t('colCustomerTool')) + '</th>' +
+      '<th>' + escHtml(t('colToolLife')) + '</th>' +
+      '<th>' + escHtml(t('colCostTime')) + '</th>' +
+      '<th>' + escHtml(t('colStatusDate')) + '</th>' +
+      '<th></th>' +
+      '</tr></thead><tbody>' +
+      urgent.map(function (r) {
+        var ct = Store.getCostTimeAssessment(r);
+        var costHtml = ct.hasPriceData
+          ? '<span class="cost-pill ' + (ct.costDownPct >= 0 ? 'cost-save' : 'cost-warn') + '">' + (ct.costDownPct >= 0 ? '-' : '+') + Math.abs(ct.costDownPct) + '% ฿</span>'
+          : '<span style="color:#94a3b8;">-</span>';
+        return (
+          '<tr>' +
+            '<td class="mono"><b>' + escHtml(r.id) + '</b></td>' +
+            '<td class="product-cell"><strong>' + escHtml(r.customer) + '</strong><span>' + escHtml(r.productName) + ' · ' + escHtml(r.workpieceMaterial || '-') + '</span></td>' +
+            '<td>' +
+              '<div><b>' + formatNum(r.achievedToolLife) + '</b> / ' + formatNum(r.customerToolLife) + ' ' + escHtml(r.toolLifeUnit || 'holes') + '</div>' +
+              '<div style="margin-top:3px;">' + toolLifeBadge(r) + '</div>' +
+            '</td>' +
+            '<td>' + costHtml + '</td>' +
+            '<td>' + statusBadge(r.status) + '<div style="font-size:11.5px;color:#627d98;margin-top:3px;">' + escHtml(r.testedAt) + '</div></td>' +
+            '<td><button type="button" class="btn btn-secondary btn-sm" data-open-drawer="' + escHtml(r.id) + '">' + escHtml(t('openBtn')) + '</button></td>' +
+          '</tr>'
+        );
+      }).join('') +
+      '</tbody></table>';
+  }
+
+  /* ---------- View: QA Records ---------- */
+  function getFilteredRecords(records) {
+    var q = ui.searchQuery.trim().toLowerCase();
+    var filtered = records.filter(function (r) {
+      if (ui.statusFilter !== 'ALL' && r.status !== ui.statusFilter) return false;
+      if (ui.customerFilter !== 'ALL' && r.customer !== ui.customerFilter) return false;
+      if (ui.categoryFilter !== 'ALL' && r.category !== ui.categoryFilter) return false;
+      if (ui.toolLifeFilter !== 'ALL') {
+        var tl = Store.getToolLifeAssessment(r);
+        if (tl.state !== ui.toolLifeFilter) return false;
+      }
+      if (q) {
+        var hay = [
+          r.id, r.customer, r.productName, r.sku, r.category, r.testType,
+          r.workpieceMaterial, r.cuttingCondition, r.tester, r.defectReason
+        ].join(' ').toLowerCase();
+        if (hay.indexOf(q) === -1) return false;
+      }
+      return true;
+    });
+
+    filtered.sort(function (a, b) {
+      if (ui.sortBy === 'score_desc') return (b.score || 0) - (a.score || 0);
+      if (ui.sortBy === 'tl_pct_desc') {
+        return Store.getToolLifeAssessment(b).pct - Store.getToolLifeAssessment(a).pct;
+      }
+      if (ui.sortBy === 'cost_pct_desc') {
+        return Store.getCostTimeAssessment(b).costDownPct - Store.getCostTimeAssessment(a).costDownPct;
+      }
+      return String(b.testedAt).localeCompare(String(a.testedAt)) || String(b.updatedAt).localeCompare(String(a.updatedAt));
+    });
+    return filtered;
+  }
+
+  function renderRecordsView(records) {
+    var counts = { ALL: records.length, 'Pass': 0, 'Fail': 0, 'In Progress': 0, 'Re-test': 0, 'Pending': 0 };
+    records.forEach(function (r) {
+      if (counts[r.status] !== undefined) counts[r.status]++;
+    });
+
+    var pillOrder = [
+      { key: 'ALL', label: t('allStatus') },
+      { key: 'Pass', label: 'Pass' },
+      { key: 'Fail', label: 'Fail' },
+      { key: 'In Progress', label: 'In Progress' },
+      { key: 'Re-test', label: 'Re-test' },
+      { key: 'Pending', label: 'Pending' }
+    ];
+
+    $('status-filter-pills').innerHTML = pillOrder.map(function (p) {
+      var active = ui.statusFilter === p.key ? 'active' : '';
+      return '<button type="button" class="filter-pill ' + active + '" data-filter-status="' + escHtml(p.key) + '">' +
+        escHtml(p.label) + ' (' + counts[p.key] + ')</button>';
+    }).join('');
+
+    $('records-category-filter').value = ui.categoryFilter;
+    $('records-toollife-filter').value = ui.toolLifeFilter;
+    $('records-sort').value = ui.sortBy;
+
+    var user = Store.getCurrentUser();
+    var isAdmin = user && user.role === 'Admin';
+    var canEdit = canEditCurrentUser();
+    var filtered = getFilteredRecords(records);
+
+    if (!filtered.length) {
+      $('records-tbody').innerHTML = '<tr><td colspan="8"><div class="empty-state">' + escHtml(t('emptyRecords')) + '</div></td></tr>';
+      return;
+    }
+
+    var statuses = ['Pending', 'In Progress', 'Pass', 'Fail', 'Re-test'];
+    var en = isEn();
+
+    $('records-tbody').innerHTML = filtered.map(function (r) {
+      var ct = Store.getCostTimeAssessment(r);
+      var costSummaryHtml = '';
+      if (ct.hasPriceData) {
+        var saveCls = ct.costDownPct >= 0 ? 'cost-save' : 'cost-warn';
+        var sign = ct.costDownPct >= 0 ? '-' : '+';
+        costSummaryHtml += '<div><span class="cost-pill ' + saveCls + '">Cost ' + sign + Math.abs(ct.costDownPct) + '%</span></div>';
+        if (ct.moneySavedPerMonth !== 0) {
+          costSummaryHtml += '<div style="font-size:11.5px;color:#047857;margin-top:2px;">' + (ct.moneySavedPerMonth >= 0 ? (en ? 'Save ' : 'ประหยัด ') : '+') + '฿' + formatNum(Math.abs(ct.moneySavedPerMonth)) + (en ? '/mo' : '/ด.') + '</div>';
+        }
+      } else {
+        costSummaryHtml += '<div style="font-size:11.5px;color:#94a3b8;">' + (en ? 'No price set' : 'ยังไม่ระบุราคา') + '</div>';
+      }
+
+      if (ct.hasTimeData) {
+        var tSign = ct.timeDownPct >= 0 ? '-' : '+';
+        costSummaryHtml += '<div style="margin-top:3px;"><span class="cost-pill time-save">Time ' + tSign + Math.abs(ct.timeDownPct) + '%</span></div>';
+      }
+
+      var statusControlHtml = canEdit
+        ? '<select class="quick-status-select" data-quick-status="' + escHtml(r.id) + '" aria-label="Status">' +
+            statuses.map(function (st) {
+              return '<option value="' + escHtml(st) + '"' + (r.status === st ? ' selected' : '') + '>' + escHtml(st) + '</option>';
+            }).join('') +
+          '</select>'
+        : statusBadge(r.status);
+
+      var editBtns = canEdit
+        ? '<button type="button" class="btn btn-soft btn-sm" data-open-cost="' + escHtml(r.id) + '" title="' + escHtml(t('calcCostBtn')) + '">💰</button>' +
+          '<button type="button" class="btn btn-ghost btn-sm" data-edit-record="' + escHtml(r.id) + '">' + escHtml(t('editBtn')) + '</button>'
+        : '';
+
+      var deleteBtn = (isAdmin && PORTAL_MODE === 'admin')
+        ? '<button type="button" class="btn btn-ghost btn-sm" style="color:#be123c;" data-delete-record="' + escHtml(r.id) + '">' + escHtml(t('deleteBtn')) + '</button>'
+        : '';
+
+      var imgCount = (r.images || []).length;
+      var photoBadge = imgCount > 0
+        ? '<button type="button" class="btn btn-secondary btn-sm" data-open-drawer="' + escHtml(r.id) + '">📷 ' + imgCount + '</button>'
+        : '<span style="color:#94a3b8;font-size:12px;">-</span>';
+
+      return (
+        '<tr>' +
+          '<td class="mono"><b>' + escHtml(r.id) + '</b></td>' +
+          '<td class="product-cell">' +
+            '<strong>' + escHtml(r.customer) + '</strong>' +
+            '<span>' + escHtml(r.productName) + ' · <span class="mono">' + escHtml(r.sku) + '</span></span>' +
+            (r.defectReason ? '<div style="font-size:11.5px;color:#be123c;margin-top:2px;">⚠ ' + escHtml(r.defectReason) + '</div>' : '') +
+          '</td>' +
+          '<td>' +
+            '<div style="font-size:12px;font-weight:600;color:#0c2340;">' + escHtml(r.workpieceMaterial || '-') + '</div>' +
+            '<div class="condition-pill" style="margin-top:3px;">' + escHtml(r.cuttingCondition || '-') + '</div>' +
+          '</td>' +
+          '<td>' +
+            '<div style="font-size:12.5px;">' + (en ? 'Base: ' : 'เดิม: ') + '<b>' + formatNum(r.customerToolLife) + '</b> → ' + (en ? 'Got: ' : 'ได้: ') + '<b>' + formatNum(r.achievedToolLife) + '</b> ' + escHtml(r.toolLifeUnit || 'holes') + '</div>' +
+            '<div style="margin-top:4px;">' + toolLifeBadge(r) + '</div>' +
+          '</td>' +
+          '<td>' + costSummaryHtml + '</td>' +
+          '<td>' + photoBadge + '</td>' +
+          '<td>' +
+            statusControlHtml +
+            '<div style="font-size:11.5px;color:#627d98;margin-top:4px;">📅 ' + escHtml(r.testedAt) + ' · ' + escHtml(r.tester) + '</div>' +
+          '</td>' +
+          '<td>' +
+            '<div class="row-actions">' +
+              '<button type="button" class="btn btn-secondary btn-sm" data-open-drawer="' + escHtml(r.id) + '">' + escHtml(t('openBtn')) + '</button>' +
+              '<button type="button" class="btn btn-soft btn-sm" data-open-report="' + escHtml(r.id) + '" title="' + (en ? 'Print Customer Report' : 'พิมพ์เอกสารให้ลูกค้า') + '">🖨</button>' +
+              editBtns +
+              deleteBtn +
+            '</div>' +
+          '</td>' +
+        '</tr>'
+      );
+    }).join('');
+  }
+
+  /* ---------- View: Calendar & Customer Visit Database ---------- */
+  function visitStatusBadge(status) {
+    var meta = Data.VISIT_STATUS_META[status] || Data.VISIT_STATUS_META['Scheduled'];
+    return '<span class="badge ' + meta.css + '"><span class="badge-dot"></span>' + escHtml(status) + '</span>';
+  }
+
+  function renderCalendarView(visits, records) {
+    var grid = $('calendar-grid');
+    if (!grid) return;
+    var en = isEn();
+    var canEdit = canEditCurrentUser();
+    var user = Store.getCurrentUser();
+    var isAdmin = user && user.role === 'Admin';
+
+    // Update status filter options cleanly
+    var stSel = $('visits-status-filter');
+    if (stSel) {
+      var prevVSt = stSel.value || ui.visitsStatusFilter;
+      stSel.innerHTML =
+        '<option value="ALL">' + escHtml(t('calAllStatuses')) + '</option>' +
+        '<option value="Scheduled">Scheduled</option>' +
+        '<option value="Completed">Completed</option>' +
+        '<option value="Follow-up">Follow-up</option>' +
+        '<option value="Cancelled">Cancelled</option>';
+      stSel.value = prevVSt;
+    }
+
+    var year = ui.calYear;
+    var month = ui.calMonth;
+    var monthLabel = new Date(year, month, 1).toLocaleDateString(en ? 'en-US' : 'th-TH', {
+      year: 'numeric',
+      month: 'long'
+    });
+    if ($('cal-month-label')) $('cal-month-label').textContent = monthLabel;
+
+    var weekdays = en
+      ? ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
+      : ['อา.', 'จ.', 'อ.', 'พ.', 'พฤ.', 'ศ.', 'ส.'];
+
+    var visitByDate = {};
+    visits.forEach(function (v) {
+      if (!visitByDate[v.visitDate]) visitByDate[v.visitDate] = [];
+      visitByDate[v.visitDate].push(v);
+    });
+    Object.keys(visitByDate).forEach(function (d) {
+      visitByDate[d].sort(function (a, b) {
+        return String(a.visitTime).localeCompare(String(b.visitTime));
+      });
+    });
+
+    var firstDay = new Date(year, month, 1).getDay();
+    var daysInMonth = new Date(year, month + 1, 0).getDate();
+    var prevMonthDays = new Date(year, month, 0).getDate();
+    var todayStr = new Date().toISOString().slice(0, 10);
+
+    var cellsHtml = weekdays.map(function (wd) {
+      return '<div class="cal-weekday">' + escHtml(wd) + '</div>';
+    }).join('');
+
+    var totalSlots = Math.ceil((firstDay + daysInMonth) / 7) * 7;
+    for (var slot = 0; slot < totalSlots; slot++) {
+      var cellDateStr = '';
+      var dayNum = 0;
+      var otherMonth = false;
+
+      if (slot < firstDay) {
+        otherMonth = true;
+        dayNum = prevMonthDays - firstDay + slot + 1;
+        var pm = month === 0 ? 11 : month - 1;
+        var py = month === 0 ? year - 1 : year;
+        cellDateStr = py + '-' + String(pm + 1).padStart(2, '0') + '-' + String(dayNum).padStart(2, '0');
+      } else if (slot >= firstDay + daysInMonth) {
+        otherMonth = true;
+        dayNum = slot - (firstDay + daysInMonth) + 1;
+        var nm = month === 11 ? 0 : month + 1;
+        var ny = month === 11 ? year + 1 : year;
+        cellDateStr = ny + '-' + String(nm + 1).padStart(2, '0') + '-' + String(dayNum).padStart(2, '0');
+      } else {
+        dayNum = slot - firstDay + 1;
+        cellDateStr = year + '-' + String(month + 1).padStart(2, '0') + '-' + String(dayNum).padStart(2, '0');
+      }
+
+      var isToday = cellDateStr === todayStr;
+      var cls = 'cal-cell' + (otherMonth ? ' cal-other-month' : '') + (isToday ? ' cal-today' : '');
+      var dayVisits = visitByDate[cellDateStr] || [];
+      var chips = dayVisits.map(function (v) {
+        var chipCls = 'cal-chip-' + String(v.status || 'Scheduled').toLowerCase().replace(/[^a-z-]/g, '-');
+        return '<button type="button" class="cal-event-chip ' + chipCls + '" data-open-visit="' + escHtml(v.id) + '" title="' + escHtml(v.visitTime + ' ' + v.customerCompany + ' (' + v.contactName + ')') + '">' +
+          escHtml(v.visitTime + ' ' + v.customerCompany) +
+        '</button>';
+      }).join('');
+
+      var addBtn = canEdit
+        ? '<button type="button" class="cal-add-day-btn" data-add-visit-date="' + escHtml(cellDateStr) + '" title="' + escHtml(t('calNewVisit')) + '">+</button>'
+        : '';
+
+      cellsHtml +=
+        '<div class="' + cls + '">' +
+          '<div class="cal-day-head"><span>' + dayNum + '</span>' + addBtn + '</div>' +
+          chips +
+        '</div>';
+    }
+    grid.innerHTML = cellsHtml;
+
+    // Customer Visit Database Table
+    var q = ui.visitsSearch.trim().toLowerCase();
+    var filteredVisits = visits.filter(function (v) {
+      if (ui.visitsStatusFilter !== 'ALL' && v.status !== ui.visitsStatusFilter) return false;
+      if (q) {
+        var hay = [
+          v.id, v.customerCompany, v.contactName, v.contactPosition,
+          v.customerBusiness, v.interestedIn, v.assignedTo, v.visitNotes
+        ].join(' ').toLowerCase();
+        if (hay.indexOf(q) === -1) return false;
+      }
+      return true;
+    }).sort(function (a, b) {
+      return String(b.visitDate + ' ' + b.visitTime).localeCompare(String(a.visitDate + ' ' + a.visitTime));
+    });
+
+    var tbody = $('visits-tbody');
+    if (!tbody) return;
+    if (!filteredVisits.length) {
+      tbody.innerHTML = '<tr><td colspan="6"><div class="empty-state">' + escHtml(t('calEmptyVisits')) + '</div></td></tr>';
+      return;
+    }
+
+    tbody.innerHTML = filteredVisits.map(function (v) {
+      var editBtn = canEdit
+        ? '<button type="button" class="btn btn-ghost btn-sm" data-edit-visit="' + escHtml(v.id) + '">' + escHtml(t('editBtn')) + '</button>'
+        : '';
+      var delBtn = (isAdmin && PORTAL_MODE === 'admin')
+        ? '<button type="button" class="btn btn-ghost btn-sm" style="color:#be123c;" data-delete-visit="' + escHtml(v.id) + '">' + escHtml(t('deleteBtn')) + '</button>'
+        : '';
+      var linkedHtml = v.linkedTrialId
+        ? '<div style="margin-top:4px;"><button type="button" class="btn btn-soft btn-sm mono" style="padding:2px 6px;font-size:11px;" data-open-drawer="' + escHtml(v.linkedTrialId) + '">🔗 ' + escHtml(v.linkedTrialId) + '</button></div>'
+        : '';
+
+      return (
+        '<tr>' +
+          '<td class="mono"><b>' + escHtml(v.visitDate) + '</b><div>' + escHtml(v.visitTime) + '</div></td>' +
+          '<td class="product-cell">' +
+            '<strong>' + escHtml(v.customerCompany) + '</strong>' +
+            '<span>' + escHtml(v.contactName) + (v.contactPosition ? ' · <b>' + escHtml(v.contactPosition) + '</b>' : '') + '</span>' +
+            (v.contactPhone ? '<div style="font-size:11.5px;color:#627d98;">☎ ' + escHtml(v.contactPhone) + '</div>' : '') +
+          '</td>' +
+          '<td><div style="font-size:12.5px;max-width:250px;">' + escHtml(v.customerBusiness || '-') + '</div></td>' +
+          '<td><div style="font-size:12.5px;max-width:250px;">' + escHtml(v.interestedIn || '-') + '</div>' + linkedHtml + '</td>' +
+          '<td>' + visitStatusBadge(v.status) + '<div style="font-size:11.5px;color:#627d98;margin-top:4px;">' + escHtml(v.assignedTo || '-') + '</div></td>' +
+          '<td><div class="row-actions">' +
+            '<button type="button" class="btn btn-secondary btn-sm" data-open-visit="' + escHtml(v.id) + '">' + escHtml(t('openBtn')) + '</button>' +
+            editBtn + delBtn +
+          '</div></td>' +
+        '</tr>'
+      );
+    }).join('');
+  }
+
+  function openVisitModal(visitId, presetDate) {
+    if (!canEditCurrentUser()) {
+      showToast(isEn() ? 'View-only account cannot modify visits' : 'บัญชีผู้ใช้งานทั่วไปไม่สามารถเพิ่ม/แก้ไขนัดหมายได้', 'error');
+      return;
+    }
+    var modal = $('visit-modal');
+    var form = $('visit-form');
+    if (!modal || !form) return;
+    form.reset();
+
+    // Populate linked QA trials dropdown
+    var trialSel = $('vst-linked-trial');
+    if (trialSel) {
+      var trials = Store.getRecords();
+      trialSel.innerHTML = '<option value="">' + (isEn() ? '-- None --' : '-- ไม่ระบุ --') + '</option>' +
+        trials.map(function (r) {
+          return '<option value="' + escHtml(r.id) + '">' + escHtml(r.id + ' · ' + r.customer + ' (' + r.productName + ')') + '</option>';
+        }).join('');
+    }
+
+    if (visitId) {
+      var v = Store.getVisitById(visitId);
+      if (!v) return;
+      $('visit-modal-title').textContent = t('calVisitModalEdit') + ' ' + v.id;
+      $('vst-id').value = v.id;
+      $('vst-date').value = v.visitDate || '';
+      $('vst-time').value = v.visitTime || '10:00';
+      $('vst-company').value = v.customerCompany || '';
+      $('vst-status').value = v.status || 'Scheduled';
+      $('vst-contact-name').value = v.contactName || '';
+      $('vst-contact-pos').value = v.contactPosition || '';
+      $('vst-contact-phone').value = v.contactPhone || '';
+      $('vst-assigned').value = v.assignedTo || '';
+      $('vst-business').value = v.customerBusiness || '';
+      $('vst-interested').value = v.interestedIn || '';
+      if (trialSel) trialSel.value = v.linkedTrialId || '';
+      $('vst-notes').value = v.visitNotes || '';
+    } else {
+      var user = Store.getCurrentUser();
+      $('visit-modal-title').textContent = t('calVisitModalNew');
+      $('vst-id').value = '';
+      $('vst-date').value = presetDate || new Date().toISOString().slice(0, 10);
+      $('vst-time').value = '10:00';
+      $('vst-status').value = 'Scheduled';
+      $('vst-assigned').value = user ? user.name : '';
+    }
+    modal.classList.remove('hidden');
+  }
+
+  function openVisitDrawer(visitId) {
+    var v = Store.getVisitById(visitId);
+    if (!v) return;
+    ui.drawerRecordId = null;
+    ui.drawerVisitId = visitId;
+    renderVisitDrawerContent(visitId);
+    $('detail-drawer').classList.remove('hidden');
+  }
+
+  function renderVisitDrawerContent(visitId) {
+    var v = Store.getVisitById(visitId);
+    if (!v) {
+      closeDrawer();
+      return;
+    }
+    var en = isEn();
+    var canEdit = canEditCurrentUser();
+
+    $('drawer-title').textContent = v.customerCompany;
+    $('drawer-subtitle').textContent = v.id + ' · ' + v.visitDate + ' ' + v.visitTime;
+
+    var editBtn = canEdit
+      ? '<button type="button" class="btn btn-secondary btn-sm" id="drawer-edit-visit-btn">' + escHtml(t('editBtn')) + '</button>'
+      : '';
+
+    var linkedBtn = v.linkedTrialId && Store.getRecordById(v.linkedTrialId)
+      ? '<button type="button" class="btn btn-soft btn-sm mono" data-open-drawer="' + escHtml(v.linkedTrialId) + '">🔗 ' + escHtml(v.linkedTrialId) + '</button>'
+      : '<span style="color:#627d98;">-</span>';
+
+    $('drawer-content').innerHTML =
+      '<div class="drawer-section">' +
+        '<div style="display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:14px;">' +
+          visitStatusBadge(v.status) +
+          editBtn +
+        '</div>' +
+        '<div class="spec-grid">' +
+          '<div class="spec-item"><span>' + (en ? 'Visit Date & Time' : 'วัน-เวลานัดหมาย') + '</span><strong>' + escHtml(v.visitDate + ' · ' + v.visitTime) + '</strong></div>' +
+          '<div class="spec-item"><span>' + (en ? 'Assigned To' : 'ผู้รับผิดชอบเข้าพบ') + '</span><strong>' + escHtml(v.assignedTo || '-') + '</strong></div>' +
+          '<div class="spec-item"><span>' + (en ? 'Contact Name' : 'ชื่อผู้ติดต่อ') + '</span><strong>' + escHtml(v.contactName) + '</strong></div>' +
+          '<div class="spec-item"><span>' + (en ? 'Position / Title' : 'ชื่อตำแหน่ง') + '</span><strong>' + escHtml(v.contactPosition || '-') + '</strong></div>' +
+          '<div class="spec-item"><span>' + (en ? 'Phone / Contact' : 'เบอร์โทร / ติดต่อ') + '</span><strong>' + escHtml(v.contactPhone || '-') + '</strong></div>' +
+          '<div class="spec-item"><span>' + (en ? 'Linked QA Trial' : 'ผลทดสอบ QA ที่เชื่อมโยง') + '</span><div>' + linkedBtn + '</div></div>' +
+        '</div>' +
+      '</div>' +
+      '<div class="drawer-section">' +
+        '<h4>' + (en ? 'What Customer Manufactures / Does' : 'ลูกค้าทำอะไร / ลักษณะธุรกิจ') + '</h4>' +
+        '<div class="note-card" style="margin-bottom:0;">' + escHtml(v.customerBusiness || '-') + '</div>' +
+      '</div>' +
+      '<div class="drawer-section">' +
+        '<h4>' + (en ? 'Customer Interests & Needs' : 'ลูกค้าสนใจอะไร / ความต้องการ') + '</h4>' +
+        '<div class="cost-box" style="font-size:13px;">' + escHtml(v.interestedIn || '-') + '</div>' +
+      '</div>' +
+      '<div class="drawer-section" style="border-bottom:none;">' +
+        '<h4>' + (en ? 'Visit Notes & Next Steps' : 'บันทึกผลการเข้าพบ / แผนติดตาม') + '</h4>' +
+        '<div class="note-text">' + escHtml(v.visitNotes || (en ? 'No notes recorded' : 'ยังไม่มีบันทึกเพิ่มเติม')) + '</div>' +
+      '</div>';
+
+    var editVisitBtn = $('drawer-edit-visit-btn');
+    if (editVisitBtn) {
+      editVisitBtn.addEventListener('click', function () {
+        openVisitModal(v.id);
+      });
+    }
+  }
+
+  /* ---------- View: Audit Log ---------- */
+  var ACTION_META = {
+    CREATE_RECORD: { icon: '+', bg: '#ecfdf5', color: '#047857' },
+    UPDATE_RECORD: { icon: '✎', bg: '#e0f2fe', color: '#0369a1' },
+    UPDATE_COST_TIME: { icon: '฿', bg: '#dcfce7', color: '#047857' },
+    CREATE_VISIT: { icon: '📅', bg: '#e0f2fe', color: '#0284c7' },
+    UPDATE_VISIT: { icon: '📅', bg: '#fffbeb', color: '#b45309' },
+    DELETE_VISIT: { icon: '✕', bg: '#fff1f2', color: '#be123c' },
+    EXPORT_VISITS_CSV: { icon: '↓', bg: '#f1f5f9', color: '#334155' },
+    STATUS_CHANGE: { icon: '⇄', bg: '#fffbeb', color: '#b45309' },
+    ADD_NOTE: { icon: '💬', bg: '#eef2ff', color: '#4338ca' },
+    ADD_IMAGE: { icon: '📷', bg: '#e0f2fe', color: '#0284c7' },
+    REMOVE_IMAGE: { icon: '🗑', bg: '#fff1f2', color: '#be123c' },
+    DELETE_RECORD: { icon: '✕', bg: '#fff1f2', color: '#be123c' },
+    CREATE_USER: { icon: '👤', bg: '#ecfdf5', color: '#047857' },
+    UPDATE_USER: { icon: '⚙', bg: '#f1f5f9', color: '#475569' },
+    LOGIN: { icon: '→', bg: '#e0f2fe', color: '#0369a1' },
+    LOGOUT: { icon: '←', bg: '#f1f5f9', color: '#64748b' },
+    EXPORT_CSV: { icon: '↓', bg: '#f1f5f9', color: '#334155' },
+    EXPORT_JSON: { icon: '↓', bg: '#f1f5f9', color: '#334155' },
+    IMPORT_JSON: { icon: '↑', bg: '#e0f2fe', color: '#0369a1' },
+    RESET_DATA: { icon: '↺', bg: '#fff1f2', color: '#be123c' }
+  };
+
+  function renderAuditView() {
+    var auditListEl = $('audit-list');
+    if (!auditListEl) return;
+    var logs = Store.getAuditLogs();
+    var q = ui.auditSearch.trim().toLowerCase();
+    var filtered = logs.filter(function (l) {
+      if (ui.auditAction !== 'ALL' && l.action !== ui.auditAction) return false;
+      if (q) {
+        var hay = [l.actorName, l.action, l.targetId, l.summary].join(' ').toLowerCase();
+        if (hay.indexOf(q) === -1) return false;
+      }
+      return true;
+    });
+
+    if (!filtered.length) {
+      auditListEl.innerHTML = '<div class="empty-state">' + (isEn() ? 'No audit entries match filter' : 'ไม่พบบันทึกประวัติที่ตรงกับตัวกรอง') + '</div>';
+      return;
+    }
+
+    auditListEl.innerHTML = filtered.map(function (l) {
+      var m = ACTION_META[l.action] || { icon: '•', bg: '#e0f2fe', color: '#0369a1' };
+      var isQaTarget = String(l.targetId).indexOf('QA-') === 0 && Store.getRecordById(l.targetId);
+      var targetTag = isQaTarget
+        ? '<button type="button" class="btn btn-ghost btn-sm mono" style="padding:2px 7px;" data-open-drawer="' + escHtml(l.targetId) + '">' + escHtml(l.targetId) + '</button>'
+        : '<span class="mono" style="color:#627d98;">' + escHtml(l.targetId) + '</span>';
+
+      return (
+        '<div class="audit-item">' +
+          '<div class="audit-icon" style="background:' + m.bg + ';color:' + m.color + ';">' + m.icon + '</div>' +
+          '<div class="audit-body">' +
+            '<div class="audit-top">' +
+              '<strong>' + escHtml(l.actorName) + '</strong>' +
+              roleBadge(l.actorRole) +
+              '<span class="badge" style="background:#f1f5f9;color:#334155;">' + escHtml(l.action) + '</span>' +
+              targetTag +
+            '</div>' +
+            '<div class="audit-detail">' + escHtml(l.summary) + '</div>' +
+          '</div>' +
+          '<div class="audit-time">' + formatDateTime(l.timestamp) + '</div>' +
+        '</div>'
+      );
+    }).join('');
+  }
+
+  /* ---------- View: User Management (Admin) ---------- */
+  function renderUsersView() {
+    var tbody = $('users-tbody');
+    if (!tbody) return;
+    var currentUser = Store.getCurrentUser();
+    var users = Store.getUsers();
+    var roles = ['Viewer', 'Staff', 'Admin'];
+
+    tbody.innerHTML = users.map(function (u) {
+      var isSelf = currentUser && currentUser.id === u.id;
+      var statusBadgeHtml = u.active
+        ? '<span class="badge status-pass">' + (isEn() ? 'Active' : 'ใช้งานอยู่') + '</span>'
+        : '<span class="badge status-fail">' + (isEn() ? 'Disabled' : 'ระงับใช้งาน') + '</span>';
+
+      var roleSelect = isSelf
+        ? '<span style="font-size:12px;color:#627d98;">' + (isEn() ? 'Current Admin' : 'บัญชีปัจจุบัน') + '</span>'
+        : '<select class="quick-status-select" data-user-role-select="' + escHtml(u.id) + '">' +
+            roles.map(function (rl) {
+              return '<option value="' + rl + '"' + (u.role === rl ? ' selected' : '') + '>' + rl + '</option>';
+            }).join('') +
+          '</select> ' +
+          '<button type="button" class="btn btn-ghost btn-sm" data-toggle-active="' + escHtml(u.id) + '" data-next-active="' + (!u.active) + '">' + (u.active ? (isEn() ? 'Disable' : 'ระงับ') : (isEn() ? 'Enable' : 'เปิดใช้')) + '</button>';
+
+      return (
+        '<tr>' +
+          '<td class="mono">' + escHtml(u.id) + '</td>' +
+          '<td><strong>' + escHtml(u.name) + '</strong></td>' +
+          '<td class="mono">' + escHtml(u.username) + '</td>' +
+          '<td>' + escHtml(u.department) + '</td>' +
+          '<td>' + roleBadge(u.role) + '</td>' +
+          '<td>' + statusBadgeHtml + '</td>' +
+          '<td>' + formatDateTime(u.lastLogin) + '</td>' +
+          '<td>' + roleSelect + '</td>' +
+        '</tr>'
+      );
+    }).join('');
+  }
+
+  /* ---------- Cost & Time Down HTML Builder ---------- */
+  function buildCostSummaryHtml(rec) {
+    var ct = Store.getCostTimeAssessment(rec);
+    var en = isEn();
+    var lines = [];
+
+    if (ct.hasPriceData) {
+      var saveCls = ct.costDownPct >= 0 ? 'cost-save' : 'cost-warn';
+      var sign = ct.costDownPct >= 0 ? '-' : '+';
+      lines.push(
+        '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:6px;">' +
+          '<span>' + escHtml(t('costPerUnitLabel')) + ': <b>฿' + ct.custCostPerUnit.toFixed(2) + ' → ฿' + ct.ourCostPerUnit.toFixed(2) + '</b> / ' + escHtml(rec.toolLifeUnit || 'hole') + '</span>' +
+          '<span class="cost-pill ' + saveCls + '">Cost Down ' + sign + Math.abs(ct.costDownPct) + '%</span>' +
+        '</div>' +
+        '<div style="font-size:12.5px;color:#334e68;margin-bottom:6px;">' +
+          escHtml(t('moneySavedLabel')) + ': ' +
+          '<b>฿' + formatNum(ct.moneySavedPerLife) + '</b> ' + (en ? 'per tool life' : '/ 1 อายุทูล') +
+          (ct.monthlyVolume > 0 ? ' · <b style="color:#047857;">฿' + formatNum(ct.moneySavedPerMonth) + (en ? '/month' : '/เดือน') + '</b>' : '') +
+        '</div>'
+      );
+    } else {
+      lines.push('<div style="font-size:12.5px;color:#627d98;">' + (en ? 'Enter Customer Price & Our Price + Tool Life to calculate Cost Down.' : 'กรอกราคา Tool เดิมลูกค้าและราคาของเราพร้อม Tool Life เพื่อคำนวณ Cost Down') + '</div>');
+    }
+
+    if (ct.hasTimeData) {
+      var tSign = ct.timeDownPct >= 0 ? '-' : '+';
+      lines.push(
+        '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-top:6px;">' +
+          '<span>Cycle Time: <b>' + rec.customerCycleTimeSec + 's → ' + rec.ourCycleTimeSec + 's</b></span>' +
+          '<span class="cost-pill time-save">Time Down ' + tSign + Math.abs(ct.timeDownPct) + '%</span>' +
+        '</div>' +
+        '<div style="font-size:12.5px;color:#334e68;margin-top:4px;">' +
+          escHtml(t('timeSavedLabel')) + ': ' +
+          '<b>' + ct.timeSavedPerUnitSec + 's</b>/unit · ' +
+          '<b>' + ct.timeSavedPerLifeMin + ' ' + (en ? 'min' : 'นาที') + '</b> ' + (en ? 'per tool' : '/ทูล') +
+          (ct.monthlyVolume > 0 ? ' · <b style="color:#0369a1;">' + formatNum(ct.timeSavedPerMonthMin) + (en ? ' min/mo' : ' นาที/เดือน') + '</b>' : '') +
+        '</div>'
+      );
+    }
+
+    return lines.join('');
+  }
+
+  /* ---------- Modals & Drawer ---------- */
+  function updateModalToolLifeAndCostPreview() {
+    var fakeRec = {
+      customerToolLife: $('rec-cust-toollife').value,
+      achievedToolLife: $('rec-ach-toollife').value,
+      toolLifeUnit: $('rec-tl-unit').value,
+      customerToolPrice: $('rec-cust-price').value,
+      ourToolPrice: $('rec-our-price').value,
+      customerCycleTimeSec: $('rec-cust-cycle').value,
+      ourCycleTimeSec: $('rec-our-cycle').value,
+      monthlyVolume: $('rec-monthly-vol').value,
+      status: $('rec-status').value
+    };
+    var tl = Store.getToolLifeAssessment(fakeRec);
+    var box = $('rec-tl-preview-badge');
+    var diffStr = '';
+    if (Number(fakeRec.customerToolLife || 0) > 0) {
+      var sign = tl.diff >= 0 ? '+' : '';
+      diffStr = ' (' + sign + tl.diff + ' ' + tl.unit + ')';
+    }
+    box.innerHTML = toolLifeBadge(fakeRec) + '<span style="margin-left:6px;color:#334e68;font-weight:500;">' + escHtml(diffStr) + '</span>';
+    $('rec-cost-preview').innerHTML = buildCostSummaryHtml(fakeRec);
+  }
+
+  function renderModalPhotosPreview() {
+    var wrap = $('rec-photos-preview');
+    if (!ui.modalImages.length) {
+      wrap.innerHTML = '';
+      return;
+    }
+    wrap.innerHTML = ui.modalImages.map(function (img, idx) {
+      return (
+        '<div class="photo-card">' +
+          '<img class="photo-thumb" src="' + escHtml(img.dataUrl) + '" alt="' + escHtml(img.name) + '" data-lightbox-src="' + escHtml(img.dataUrl) + '" data-lightbox-cap="' + escHtml(img.caption || img.name) + '" />' +
+          '<button type="button" class="photo-remove-btn" data-remove-modal-photo="' + idx + '" title="Remove">✕</button>' +
+          '<div class="photo-caption">' + escHtml(img.caption || img.name) + '</div>' +
+        '</div>'
+      );
+    }).join('');
+  }
+
+  function openRecordModal(recordId) {
+    if (!canEditCurrentUser()) {
+      showToast(isEn() ? 'View-only account cannot edit records' : 'บัญชีผู้ใช้งานทั่วไปไม่สามารถแก้ไขข้อมูลได้', 'error');
+      return;
+    }
+    var modal = $('record-modal');
+    var form = $('record-form');
+    form.reset();
+
+    if (recordId) {
+      var rec = Store.getRecordById(recordId);
+      if (!rec) return;
+      $('record-modal-title').textContent = t('modalEditTitle') + ' ' + rec.id;
+      $('rec-id').value = rec.id;
+      $('rec-customer').value = rec.customer || '';
+      $('rec-date').value = rec.testedAt || '';
+      $('rec-product').value = rec.productName || '';
+      $('rec-sku').value = rec.sku || '';
+      $('rec-category').value = rec.category;
+      $('rec-test-type').value = rec.testType;
+      $('rec-material').value = rec.workpieceMaterial || '';
+      $('rec-tester').value = rec.tester || '';
+      $('rec-cutting-condition').value = rec.cuttingCondition || '';
+      $('rec-cust-toollife').value = rec.customerToolLife || 0;
+      $('rec-ach-toollife').value = rec.achievedToolLife || 0;
+      $('rec-tl-unit').value = rec.toolLifeUnit || 'holes';
+      $('rec-cust-price').value = rec.customerToolPrice || '';
+      $('rec-our-price').value = rec.ourToolPrice || '';
+      $('rec-cust-cycle').value = rec.customerCycleTimeSec || '';
+      $('rec-our-cycle').value = rec.ourCycleTimeSec || '';
+      $('rec-monthly-vol').value = rec.monthlyVolume || '';
+      $('rec-status').value = rec.status;
+      $('rec-priority').value = rec.priority;
+      $('rec-score').value = rec.score;
+      $('rec-defect').value = rec.defectReason || '';
+      $('rec-checklist-text').value = (rec.checklist || []).map(function (c) { return c.label; }).join('\n');
+      $('rec-initial-note-group').classList.add('hidden');
+      ui.modalImages = (rec.images || []).slice();
+    } else {
+      var user = Store.getCurrentUser();
+      $('record-modal-title').textContent = t('modalNewTitle');
+      $('rec-id').value = '';
+      $('rec-date').value = new Date().toISOString().slice(0, 10);
+      $('rec-tester').value = user ? user.name : '';
+      $('rec-status').value = 'In Progress';
+      $('rec-priority').value = 'Medium';
+      $('rec-score').value = 80;
+      $('rec-tl-unit').value = 'holes';
+      $('rec-checklist-text').value = 'ตรวจสอบขนาดรูเจาะและผิวงานตามสเปกลูกค้า\nวัดค่าการสึกหรอ Flank Wear (VB < 0.30 mm)\nตรวจสอบการคายเศษและการสะท้าน (Chatter)';
+      $('rec-initial-note-group').classList.remove('hidden');
+      ui.modalImages = [];
+    }
+
+    updateModalToolLifeAndCostPreview();
+    renderModalPhotosPreview();
+    modal.classList.remove('hidden');
+  }
+
+  function openCostModal(recordId) {
+    if (!canEditCurrentUser()) {
+      showToast(isEn() ? 'View-only account cannot edit pricing' : 'บัญชีผู้ใช้งานทั่วไปไม่สามารถแก้ไขข้อมูลราคาได้', 'error');
+      return;
+    }
+    var rec = Store.getRecordById(recordId);
+    if (!rec) return;
+    $('cost-rec-id').value = rec.id;
+    $('cost-rec-summary').textContent = rec.id + ' · ' + rec.customer + ' (' + rec.productName + ' · ' + formatNum(rec.achievedToolLife) + '/' + formatNum(rec.customerToolLife) + ' ' + (rec.toolLifeUnit || 'holes') + ')';
+    $('cost-cust-price').value = rec.customerToolPrice || '';
+    $('cost-our-price').value = rec.ourToolPrice || '';
+    $('cost-cust-cycle').value = rec.customerCycleTimeSec || '';
+    $('cost-our-cycle').value = rec.ourCycleTimeSec || '';
+    $('cost-monthly-vol').value = rec.monthlyVolume || '';
+    updateCostModalLiveResult(rec);
+    $('cost-modal').classList.remove('hidden');
+  }
+
+  function updateCostModalLiveResult(baseRec) {
+    var rec = baseRec || Store.getRecordById($('cost-rec-id').value);
+    if (!rec) return;
+    var previewRec = {
+      customerToolLife: rec.customerToolLife,
+      achievedToolLife: rec.achievedToolLife,
+      toolLifeUnit: rec.toolLifeUnit,
+      customerToolPrice: $('cost-cust-price').value,
+      ourToolPrice: $('cost-our-price').value,
+      customerCycleTimeSec: $('cost-cust-cycle').value,
+      ourCycleTimeSec: $('cost-our-cycle').value,
+      monthlyVolume: $('cost-monthly-vol').value
+    };
+    $('cost-live-result').innerHTML = buildCostSummaryHtml(previewRec);
+  }
+
+  function closeModal(id) {
+    var el = $(id);
+    if (el) el.classList.add('hidden');
+  }
+
+  function openDrawer(recordId) {
+    var rec = Store.getRecordById(recordId);
+    if (!rec) return;
+    ui.drawerVisitId = null;
+    ui.drawerRecordId = recordId;
+    renderDrawerContent(recordId);
+    $('detail-drawer').classList.remove('hidden');
+  }
+
+  function closeDrawer() {
+    ui.drawerRecordId = null;
+    ui.drawerVisitId = null;
+    $('detail-drawer').classList.add('hidden');
+  }
+
+  function renderDrawerContent(recordId) {
+    var rec = Store.getRecordById(recordId);
+    if (!rec) {
+      closeDrawer();
+      return;
+    }
+
+    var canEdit = canEditCurrentUser();
+    var en = isEn();
+    var tl = Store.getToolLifeAssessment(rec);
+    var sign = tl.diff >= 0 ? '+' : '';
+    var diffLabel = Number(rec.customerToolLife || 0) > 0
+      ? sign + formatNum(tl.diff) + ' ' + tl.unit
+      : '-';
+
+    $('drawer-title').textContent = rec.productName;
+    $('drawer-subtitle').textContent = rec.id + ' · ' + rec.customer + ' · ' + rec.sku;
+
+    var photos = rec.images || [];
+    var photosHtml = photos.length
+      ? '<div class="photo-grid">' + photos.map(function (img) {
+          var removeBtn = canEdit
+            ? '<button type="button" class="photo-remove-btn" data-drawer-del-photo="' + escHtml(img.id) + '" title="Delete">✕</button>'
+            : '';
+          return (
+            '<div class="photo-card">' +
+              '<img class="photo-thumb" src="' + escHtml(img.dataUrl) + '" alt="' + escHtml(img.name) + '" data-lightbox-src="' + escHtml(img.dataUrl) + '" data-lightbox-cap="' + escHtml(img.caption || img.name) + '" />' +
+              removeBtn +
+              '<div class="photo-caption">' + escHtml(img.caption || img.name) + '</div>' +
+            '</div>'
+          );
+        }).join('') + '</div>'
+      : '<div style="color:#627d98;font-size:13px;">' + (en ? 'No inspection photos attached yet' : 'ยังไม่มีรูปภาพประกอบ') + '</div>';
+
+    var checklistHtml = (rec.checklist && rec.checklist.length)
+      ? rec.checklist.map(function (c) {
+          return (
+            '<div class="checklist-item">' +
+              '<label>' +
+                '<input type="checkbox" data-toggle-check="' + escHtml(c.id) + '"' + (c.done ? ' checked' : '') + (canEdit ? '' : ' disabled') + ' />' +
+                '<span style="' + (c.done ? 'text-decoration:line-through;color:#627d98;' : '') + '">' + escHtml(c.label) + '</span>' +
+              '</label>' +
+              '<span style="font-size:11.5px;font-weight:600;color:' + (c.done ? '#047857' : '#627d98') + ';">' + (c.done ? (en ? 'Pass' : 'ผ่าน') : (en ? 'Pending' : 'รอตรวจ')) + '</span>' +
+            '</div>'
+          );
+        }).join('')
+      : '<div style="color:#627d98;font-size:13px;">-</div>';
+
+    var notesHtml = (rec.notes && rec.notes.length)
+      ? rec.notes.slice().reverse().map(function (n) {
+          return (
+            '<div class="note-card">' +
+              '<div class="note-meta">' +
+                '<div><strong>' + escHtml(n.author) + '</strong> ' + roleBadge(n.role) + '</div>' +
+                '<span style="color:#627d98;">' + formatDateTime(n.createdAt) + '</span>' +
+              '</div>' +
+              '<div class="note-text">' + escHtml(n.text) + '</div>' +
+            '</div>'
+          );
+        }).join('')
+      : '<div style="color:#627d98;font-size:13px;margin-bottom:10px;">' + (en ? 'No team notes yet' : 'ยังไม่มีหมายเหตุทีมงาน') + '</div>';
+
+    var itemLogs = Store.getAuditLogs(rec.id).slice(0, 6);
+    var logsHtml = itemLogs.length
+      ? itemLogs.map(function (l) {
+          return '<div style="font-size:12px;padding:6px 0;border-bottom:1px solid #dbeafe;">' +
+            '<div><b>' + escHtml(l.actorName) + '</b> · <span style="color:#627d98;">' + formatDateTime(l.timestamp) + '</span></div>' +
+            '<div style="color:#334e68;">' + escHtml(l.summary) + '</div>' +
+          '</div>';
+        }).join('')
+      : '<div style="color:#627d98;font-size:12.5px;">-</div>';
+
+    var statuses = ['Pending', 'In Progress', 'Pass', 'Fail', 'Re-test'];
+    var headerControls =
+      '<div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">' +
+        '<button type="button" class="btn btn-soft btn-sm" data-open-report="' + escHtml(rec.id) + '">🖨 ' + (en ? 'Print Report' : 'พิมพ์เอกสารให้ลูกค้า') + '</button>' +
+        (canEdit
+          ? '<select id="drawer-status-select" class="quick-status-select">' +
+              statuses.map(function (st) {
+                return '<option value="' + escHtml(st) + '"' + (rec.status === st ? ' selected' : '') + '>' + escHtml(st) + '</option>';
+              }).join('') +
+            '</select>' +
+            '<button type="button" class="btn btn-secondary btn-sm" id="drawer-edit-btn">' + escHtml(t('editBtn')) + '</button>'
+          : '') +
+      '</div>';
+
+    var costActionBtn = canEdit
+      ? '<button type="button" class="btn btn-soft btn-sm" data-open-cost="' + escHtml(rec.id) + '">💰 ' + escHtml(t('calcCostBtn')) + '</button>'
+      : '';
+
+    var addPhotoBtn = canEdit
+      ? '<label class="btn btn-secondary btn-sm" style="cursor:pointer;">' + escHtml(t('addPhotoBtn')) + '<input id="drawer-add-photo-input" type="file" accept="image/*" multiple class="hidden" /></label>'
+      : '';
+
+    var noteFormHtml = canEdit
+      ? '<form id="drawer-note-form" style="display:flex;gap:8px;">' +
+          '<input id="drawer-note-input" class="form-control" type="text" placeholder="' + escHtml(t('notePh')) + '" required />' +
+          '<button type="submit" class="btn btn-primary btn-sm">' + escHtml(t('sendBtn')) + '</button>' +
+        '</form>'
+      : '';
+
+    $('drawer-content').innerHTML =
+      '<div class="drawer-section">' +
+        '<div style="display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:14px;flex-wrap:wrap;">' +
+          '<div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">' +
+            statusBadge(rec.status) + toolLifeBadge(rec) + priorityBadge(rec.priority) +
+          '</div>' +
+          headerControls +
+        '</div>' +
+        '<div class="spec-grid">' +
+          '<div class="spec-item"><span>' + escHtml(t('customerLabel')) + '</span><strong>' + escHtml(rec.customer) + '</strong></div>' +
+          '<div class="spec-item"><span>' + escHtml(t('testDateLabel')) + '</span><strong>' + escHtml(rec.testedAt) + '</strong></div>' +
+          '<div class="spec-item"><span>' + escHtml(t('toolTypeLabel')) + '</span><strong>' + escHtml(rec.category) + ' · ' + escHtml(rec.testType) + '</strong></div>' +
+          '<div class="spec-item"><span>' + escHtml(t('materialLabel')) + '</span><strong>' + escHtml(rec.workpieceMaterial || '-') + '</strong></div>' +
+          '<div class="spec-item"><span>' + escHtml(t('custTlLabel')) + '</span><strong>' + formatNum(rec.customerToolLife) + ' ' + escHtml(tl.unit) + '</strong></div>' +
+          '<div class="spec-item"><span>' + escHtml(t('achTlLabel')) + '</span><strong>' + formatNum(rec.achievedToolLife) + ' ' + escHtml(tl.unit) + ' (' + escHtml(diffLabel) + ')</strong></div>' +
+          '<div class="spec-item"><span>' + escHtml(t('testerLabel')) + '</span><strong>' + escHtml(rec.tester) + '</strong></div>' +
+          '<div class="spec-item"><span>' + escHtml(t('scoreLabel')) + '</span><strong>' + rec.score + ' / 100</strong></div>' +
+        '</div>' +
+        '<div style="margin-top:12px;">' +
+          '<div style="font-size:11.5px;color:#627d98;margin-bottom:4px;">' + escHtml(t('conditionLabel')) + '</div>' +
+          '<div class="condition-pill" style="max-width:100%;display:block;">' + escHtml(rec.cuttingCondition || '-') + '</div>' +
+        '</div>' +
+        (rec.defectReason
+          ? '<div class="form-error" style="margin-top:12px;margin-bottom:0;"><b>' + escHtml(t('wearLabel')) + ':</b> ' + escHtml(rec.defectReason) + '</div>'
+          : '') +
+      '</div>' +
+      '<div class="drawer-section">' +
+        '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px;">' +
+          '<h4 style="margin:0;">' + escHtml(t('costSectionTitle')) + '</h4>' +
+          costActionBtn +
+        '</div>' +
+        '<div class="cost-box">' +
+          (rec.customerToolPrice || rec.ourToolPrice
+            ? '<div style="font-size:12px;color:#334e68;margin-bottom:6px;">' +
+                escHtml(t('custPriceLabel')) + ': <b>฿' + formatNum(rec.customerToolPrice) + '</b> · ' +
+                escHtml(t('ourPriceLabel')) + ': <b>฿' + formatNum(rec.ourToolPrice) + '</b>' +
+              '</div>'
+            : '') +
+          buildCostSummaryHtml(rec) +
+        '</div>' +
+      '</div>' +
+      '<div class="drawer-section">' +
+        '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px;">' +
+          '<h4 style="margin:0;">' + escHtml(t('photosTitle')) + ' (' + photos.length + ')</h4>' +
+          addPhotoBtn +
+        '</div>' +
+        photosHtml +
+      '</div>' +
+      '<div class="drawer-section">' +
+        '<h4>' + escHtml(t('checklistTitle')) + '</h4>' +
+        '<div class="checklist-list">' + checklistHtml + '</div>' +
+      '</div>' +
+      '<div class="drawer-section">' +
+        '<h4>' + escHtml(t('notesTitle')) + '</h4>' +
+        '<div class="notes-list">' + notesHtml + '</div>' +
+        noteFormHtml +
+      '</div>' +
+      '<div class="drawer-section" style="border-bottom:none;">' +
+        '<h4>' + escHtml(t('historyTitle')) + '</h4>' +
+        logsHtml +
+      '</div>';
+
+    if (canEdit) {
+      var stSel = $('drawer-status-select');
+      if (stSel) {
+        stSel.addEventListener('change', function (e) {
+          try {
+            Store.updateStatus(rec.id, e.target.value);
+            showToast('Updated status → ' + e.target.value, 'success');
+            renderCurrentView();
+          } catch (err) {
+            showToast(err.message, 'error');
+          }
+        });
+      }
+
+      var editBtn = $('drawer-edit-btn');
+      if (editBtn) {
+        editBtn.addEventListener('click', function () {
+          openRecordModal(rec.id);
+        });
+      }
+
+      var addPhotoInp = $('drawer-add-photo-input');
+      if (addPhotoInp) {
+        addPhotoInp.addEventListener('change', function (e) {
+          var files = Array.prototype.slice.call(e.target.files || []);
+          files.forEach(function (f) {
+            resizeAndReadImage(f, function (imgObj) {
+              try {
+                Store.addImage(rec.id, imgObj);
+                showToast('Added photo: ' + imgObj.name, 'success');
+                renderCurrentView();
+              } catch (err) {
+                showToast(err.message, 'error');
+              }
+            });
+          });
+        });
+      }
+
+      $('drawer-content').querySelectorAll('[data-drawer-del-photo]').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          try {
+            Store.removeImage(rec.id, btn.getAttribute('data-drawer-del-photo'));
+            showToast('Removed photo', 'info');
+            renderCurrentView();
+          } catch (err) {
+            showToast(err.message, 'error');
+          }
+        });
+      });
+
+      $('drawer-content').querySelectorAll('[data-toggle-check]').forEach(function (chk) {
+        chk.addEventListener('change', function () {
+          try {
+            Store.toggleChecklistItem(rec.id, chk.getAttribute('data-toggle-check'));
+            renderCurrentView();
+          } catch (err) {
+            showToast(err.message, 'error');
+          }
+        });
+      });
+
+      var noteForm = $('drawer-note-form');
+      if (noteForm) {
+        noteForm.addEventListener('submit', function (e) {
+          e.preventDefault();
+          var input = $('drawer-note-input');
+          try {
+            Store.addNote(rec.id, input.value);
+            input.value = '';
+            showToast('Note saved', 'success');
+            renderCurrentView();
+          } catch (err) {
+            showToast(err.message, 'error');
+          }
+        });
+      }
+    }
+  }
+
+  function openReportModal(recordId) {
+    var rec = Store.getRecordById(recordId);
+    if (!rec) return;
+    var sheet = $('print-report-sheet');
+    var modal = $('report-modal');
+    if (!sheet || !modal) return;
+
+    var en = isEn();
+    var tl = Store.getToolLifeAssessment(rec);
+    var ct = Store.getCostTimeAssessment(rec);
+    var sign = tl.diff >= 0 ? '+' : '';
+    var diffText = Number(rec.customerToolLife || 0) > 0
+      ? sign + formatNum(tl.diff) + ' ' + tl.unit
+      : '-';
+
+    var maxLife = Math.max(Number(rec.customerToolLife || 0), Number(rec.achievedToolLife || 0), 1);
+    var baseW = Math.round((Number(rec.customerToolLife || 0) / maxLife) * 100);
+    var achW = Math.round((Number(rec.achievedToolLife || 0) / maxLife) * 100);
+    var achColor = tl.state === 'achieved' ? '#10b981' : (tl.state === 'not_achieved' ? '#f43f5e' : '#0284c7');
+
+    var costSectionHtml = '';
+    if (ct.hasPriceData || ct.hasTimeData) {
+      costSectionHtml =
+        '<div class="report-section">' +
+          '<div class="report-section-title">' + (en ? 'Cost Down & Time Savings Summary' : 'สรุปผลการลดต้นทุน (Cost Down) และประหยัดเวลา (Time Down)') + '</div>' +
+          '<div class="report-highlight-grid">' +
+            (ct.hasPriceData
+              ? '<div class="report-stat-box">' +
+                  '<span>' + (en ? 'Cost per Unit (Old → New)' : 'ต้นทุนต่อหน่วย (เดิม → ใหม่)') + '</span>' +
+                  '<strong style="font-size:15px;">฿' + ct.custCostPerUnit.toFixed(2) + ' → ฿' + ct.ourCostPerUnit.toFixed(2) + ' / ' + escHtml(tl.unit) + '</strong>' +
+                  '<div style="font-size:12px;color:#486581;margin-top:3px;">' + (en ? 'Tool Price: ฿' : 'ราคาทูล: ฿') + formatNum(rec.customerToolPrice) + ' → ฿' + formatNum(rec.ourToolPrice) + '</div>' +
+                '</div>' +
+                '<div class="report-stat-box" style="background:#ecfdf5;border-color:#a7f3d0;">' +
+                  '<span>' + (en ? 'Cost Down (%)' : 'ลดต้นทุนได้ (%)') + '</span>' +
+                  '<strong style="color:#047857;">' + (ct.costDownPct >= 0 ? '-' : '+') + Math.abs(ct.costDownPct) + '%</strong>' +
+                  '<div style="font-size:12px;color:#047857;margin-top:3px;">' +
+                    (en ? 'Save ฿' : 'ประหยัด ฿') + formatNum(ct.moneySavedPerLife) + (en ? '/tool' : '/ทูล') +
+                    (ct.monthlyVolume > 0 ? ' · ฿' + formatNum(ct.moneySavedPerMonth) + (en ? '/mo' : '/เดือน') : '') +
+                  '</div>' +
+                '</div>'
+              : '') +
+            (ct.hasTimeData
+              ? '<div class="report-stat-box" style="background:#f0f9ff;border-color:#7dd3fc;">' +
+                  '<span>' + (en ? 'Cycle Time Saved (%)' : 'ประหยัดเวลาผลิตได้ (%)') + '</span>' +
+                  '<strong style="color:#0369a1;">' + (ct.timeDownPct >= 0 ? '-' : '+') + Math.abs(ct.timeDownPct) + '%</strong>' +
+                  '<div style="font-size:12px;color:#0369a1;margin-top:3px;">' +
+                    rec.customerCycleTimeSec + 's → ' + rec.ourCycleTimeSec + 's (' +
+                    (ct.monthlyVolume > 0 ? formatNum(ct.timeSavedPerMonthMin) + (en ? ' min/mo' : ' นาที/เดือน') : ct.timeSavedPerLifeMin + (en ? ' min/tool' : ' นาที/ทูล')) + ')' +
+                  '</div>' +
+                '</div>'
+              : '') +
+          '</div>' +
+        '</div>';
+    }
+
+    var photos = (rec.images || []).slice(0, 4);
+    var photosHtml = photos.length
+      ? '<div class="report-section">' +
+          '<div class="report-section-title">' + (en ? 'Tool & Wear Inspection Photos' : 'ภาพถ่ายผลการทดสอบและสภาพคมตัด') + '</div>' +
+          '<div class="report-photo-grid">' +
+            photos.map(function (img) {
+              return '<div class="report-photo-card"><img src="' + escHtml(img.dataUrl) + '" alt="' + escHtml(img.name) + '" /><div>' + escHtml(img.caption || img.name) + '</div></div>';
+            }).join('') +
+          '</div>' +
+        '</div>'
+      : '';
+
+    var notesHtml = (rec.notes && rec.notes.length)
+      ? rec.notes.map(function (n) {
+          return '<div style="margin-bottom:5px;font-size:12.5px;">• <b>' + escHtml(n.author) + ':</b> ' + escHtml(n.text) + '</div>';
+        }).join('')
+      : '<div style="font-size:12.5px;color:#627d98;">-</div>';
+
+    var checklistHtml = (rec.checklist && rec.checklist.length)
+      ? rec.checklist.map(function (c) {
+          return '<div style="font-size:12.5px;margin-bottom:4px;">' + (c.done ? '☑ ' : '☐ ') + escHtml(c.label) + '</div>';
+        }).join('')
+      : '';
+
+    $('report-modal-title').textContent = (en ? 'Customer Test Report — ' : 'เอกสารสรุปผลทดสอบสำหรับลูกค้า — ') + rec.id;
+
+    sheet.innerHTML =
+      '<div class="report-header">' +
+        '<div>' +
+          '<h2 class="report-company">Active Philosophy (Thailand) Co., Ltd.</h2>' +
+          '<div class="report-title">' + (en ? 'Cutting Tool Performance & Cost Down Test Report' : 'รายงานสรุปผลการทดสอบ Cutting Tool & การลดต้นทุน (Cost Down Report)') + '</div>' +
+          '<div style="font-size:12px;color:#627d98;margin-top:3px;">Document ID: <b class="mono">' + escHtml(rec.id) + '</b> · ' + (en ? 'Test Date: ' : 'วันที่ทดสอบ: ') + '<b>' + escHtml(rec.testedAt) + '</b></div>' +
+        '</div>' +
+        '<div style="text-align:right;">' +
+          statusBadge(rec.status) +
+          '<div style="margin-top:6px;">' + toolLifeBadge(rec) + '</div>' +
+        '</div>' +
+      '</div>' +
+
+      '<div class="report-section">' +
+        '<div class="report-section-title">' + (en ? 'Customer & Tool Specification' : 'ข้อมูลลูกค้าและเครื่องมือตัดที่ทดสอบ') + '</div>' +
+        '<div class="report-kv-grid">' +
+          '<div class="report-kv-item"><span>' + escHtml(t('customerLabel')) + '</span><strong>' + escHtml(rec.customer) + '</strong></div>' +
+          '<div class="report-kv-item"><span>' + escHtml(t('materialLabel')) + '</span><strong>' + escHtml(rec.workpieceMaterial || '-') + '</strong></div>' +
+          '<div class="report-kv-item"><span>' + (en ? 'Tool Model / Name' : 'รุ่นสินค้า / Drill') + '</span><strong>' + escHtml(rec.productName) + '</strong></div>' +
+          '<div class="report-kv-item"><span>SKU / Lot No.</span><strong class="mono">' + escHtml(rec.sku) + '</strong></div>' +
+          '<div class="report-kv-item"><span>' + escHtml(t('toolTypeLabel')) + '</span><strong>' + escHtml(rec.category) + ' · ' + escHtml(rec.testType) + '</strong></div>' +
+          '<div class="report-kv-item"><span>' + escHtml(t('testerLabel')) + '</span><strong>' + escHtml(rec.tester) + '</strong></div>' +
+        '</div>' +
+        '<div style="margin-top:10px;padding:8px 10px;background:#f8fafc;border:1px solid #dbeafe;border-radius:6px;font-size:12.5px;">' +
+          '<b>Cutting Condition:</b> ' + escHtml(rec.cuttingCondition || '-') +
+        '</div>' +
+      '</div>' +
+
+      '<div class="report-section">' +
+        '<div class="report-section-title">' + (en ? 'Tool Life Achievement Benchmark' : 'ผลการเปรียบเทียบ Tool Life เทียบเป้าหมายลูกค้า') + '</div>' +
+        '<div class="report-highlight-grid">' +
+          '<div class="report-stat-box">' +
+            '<span>' + (en ? 'Customer Baseline Tool Life' : 'Tool Life เดิมของลูกค้า') + '</span>' +
+            '<strong>' + formatNum(rec.customerToolLife) + ' <small style="font-size:13px;">' + escHtml(tl.unit) + '</small></strong>' +
+          '</div>' +
+          '<div class="report-stat-box">' +
+            '<span>' + (en ? 'Achieved Tool Life (Our Tool)' : 'Tool Life ที่ทดสอบได้จริง') + '</span>' +
+            '<strong style="color:' + achColor + ';">' + formatNum(rec.achievedToolLife) + ' <small style="font-size:13px;">' + escHtml(tl.unit) + '</small></strong>' +
+          '</div>' +
+          '<div class="report-stat-box">' +
+            '<span>' + (en ? 'Result vs Customer Target' : 'ผลเทียบเป้าหมายลูกค้า') + '</span>' +
+            '<strong style="color:' + achColor + ';">' + tl.pct + '%</strong>' +
+            '<div style="font-size:12px;color:#486581;">' + escHtml(diffText) + '</div>' +
+          '</div>' +
+        '</div>' +
+        '<div style="margin-top:10px;">' +
+          '<div class="tl-bar-line" style="margin-bottom:4px;"><span class="tl-bar-label">' + (en ? 'Baseline' : 'เดิมลูกค้า') + '</span><div class="tl-bar-track"><div class="tl-bar-fill" style="width:' + baseW + '%;background:#94a3b8;"></div></div><span class="tl-bar-num">' + formatNum(rec.customerToolLife) + ' ' + escHtml(tl.unit) + '</span></div>' +
+          '<div class="tl-bar-line"><span class="tl-bar-label">' + (en ? 'Our Tool' : 'ของเรา') + '</span><div class="tl-bar-track"><div class="tl-bar-fill" style="width:' + achW + '%;background:' + achColor + ';"></div></div><span class="tl-bar-num"><b>' + formatNum(rec.achievedToolLife) + ' ' + escHtml(tl.unit) + '</b></span></div>' +
+        '</div>' +
+      '</div>' +
+
+      costSectionHtml +
+      photosHtml +
+
+      '<div class="report-section">' +
+        '<div class="report-section-title">' + (en ? 'Inspection Checklist & Engineering Remarks' : 'รายการตรวจเช็กและความเห็นวิศวกร') + '</div>' +
+        checklistHtml +
+        '<div style="margin-top:8px;">' + notesHtml + '</div>' +
+        (rec.defectReason ? '<div style="margin-top:6px;font-size:12.5px;color:#be123c;"><b>' + (en ? 'Observed Wear / Issue: ' : 'ข้อสังเกต / การสึกหรอ: ') + '</b>' + escHtml(rec.defectReason) + '</div>' : '') +
+      '</div>' +
+
+      '<div class="report-sign-grid">' +
+        '<div class="report-sign-box">' +
+          '<div class="report-sign-line"></div>' +
+          '<div><b>' + escHtml(rec.tester) + '</b></div>' +
+          '<div>Active Philosophy (Thailand) Co., Ltd.</div>' +
+        '</div>' +
+        '<div class="report-sign-box">' +
+          '<div class="report-sign-line"></div>' +
+          '<div><b>' + (en ? 'Customer Acknowledgment' : 'ลงชื่อรับทราบ (ลูกค้า)') + '</b></div>' +
+          '<div>' + escHtml(rec.customer) + '</div>' +
+        '</div>' +
+      '</div>';
+
+    modal.classList.remove('hidden');
+  }
+
+  function triggerDownload(filename, content, mimeType) {
+    var blob = new Blob([content], { type: mimeType });
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
+  }
+
+  /* ---------- Event Binding ---------- */
+  function bindEvents() {
+    document.querySelectorAll('.lang-btn[data-set-lang]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        I18n.setLang(btn.getAttribute('data-set-lang'));
+        applyLanguage();
+      });
+    });
+
+    $('login-form').addEventListener('submit', function (e) {
+      e.preventDefault();
+      var res = Store.login($('login-username').value, $('login-password').value);
+      if (!res.ok) {
+        var errBox = $('login-error');
+        errBox.textContent = res.error;
+        errBox.classList.remove('hidden');
+        return;
+      }
+      $('login-form').reset();
+      showToast((isEn() ? 'Welcome, ' : 'ยินดีต้อนรับ, ') + res.user.name, 'success');
+      syncAuthView();
+    });
+
+    document.querySelectorAll('[data-demo-user]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        $('login-username').value = btn.getAttribute('data-demo-user');
+        $('login-password').value = btn.getAttribute('data-demo-pass');
+        $('login-form').dispatchEvent(new Event('submit', { cancelable: true }));
+      });
+    });
+
+    $('logout-btn').addEventListener('click', function () {
+      closeDrawer();
+      Store.logout();
+      syncAuthView();
+      showToast(isEn() ? 'Signed out' : 'ออกจากระบบเรียบร้อยแล้ว', 'info');
+    });
+
+    $('mobile-menu-btn').addEventListener('click', function () {
+      $('sidebar').classList.toggle('open');
+    });
+
+    document.querySelectorAll('.nav-item[data-view]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        switchView(btn.getAttribute('data-view'));
+      });
+    });
+
+    $('go-all-records-btn').addEventListener('click', function () {
+      ui.statusFilter = 'ALL';
+      switchView('records');
+    });
+
+    $('new-record-btn').addEventListener('click', function () {
+      openRecordModal(null);
+    });
+
+    if ($('new-user-btn')) {
+      $('new-user-btn').addEventListener('click', function () {
+        if ($('user-form')) $('user-form').reset();
+        if ($('user-modal')) $('user-modal').classList.remove('hidden');
+      });
+    }
+
+    document.querySelectorAll('[data-close-modal]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        closeModal(btn.getAttribute('data-close-modal'));
+      });
+    });
+
+    $('close-drawer-btn').addEventListener('click', closeDrawer);
+    $('detail-drawer').addEventListener('click', function (e) {
+      if (e.target === $('detail-drawer')) closeDrawer();
+    });
+
+    $('close-lightbox-btn').addEventListener('click', closeLightbox);
+    $('lightbox-modal').addEventListener('click', function (e) {
+      if (e.target === $('lightbox-modal')) closeLightbox();
+    });
+
+    document.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape') {
+        closeLightbox();
+        closeModal('record-modal');
+        closeModal('cost-modal');
+        closeModal('visit-modal');
+        closeModal('report-modal');
+        closeModal('user-modal');
+        closeDrawer();
+      }
+    });
+
+    if ($('trigger-print-btn')) {
+      $('trigger-print-btn').addEventListener('click', function () {
+        window.print();
+      });
+    }
+
+    if ($('cal-prev-btn')) {
+      $('cal-prev-btn').addEventListener('click', function () {
+        if (ui.calMonth === 0) { ui.calMonth = 11; ui.calYear--; }
+        else { ui.calMonth--; }
+        renderCalendarView(Store.getVisits(), Store.getRecords());
+      });
+    }
+    if ($('cal-next-btn')) {
+      $('cal-next-btn').addEventListener('click', function () {
+        if (ui.calMonth === 11) { ui.calMonth = 0; ui.calYear++; }
+        else { ui.calMonth++; }
+        renderCalendarView(Store.getVisits(), Store.getRecords());
+      });
+    }
+    if ($('cal-today-btn')) {
+      $('cal-today-btn').addEventListener('click', function () {
+        var now = new Date();
+        ui.calYear = now.getFullYear();
+        ui.calMonth = now.getMonth();
+        renderCalendarView(Store.getVisits(), Store.getRecords());
+      });
+    }
+    if ($('cal-new-visit-btn')) {
+      $('cal-new-visit-btn').addEventListener('click', function () {
+        openVisitModal(null, null);
+      });
+    }
+    if ($('visits-search')) {
+      $('visits-search').addEventListener('input', function (e) {
+        ui.visitsSearch = e.target.value;
+        renderCalendarView(Store.getVisits(), Store.getRecords());
+      });
+    }
+    if ($('visits-status-filter')) {
+      $('visits-status-filter').addEventListener('change', function (e) {
+        ui.visitsStatusFilter = e.target.value;
+        renderCalendarView(Store.getVisits(), Store.getRecords());
+      });
+    }
+    if ($('export-visits-csv-btn')) {
+      $('export-visits-csv-btn').addEventListener('click', function () {
+        try {
+          var csv = Store.exportVisitsCsv();
+          triggerDownload('active-philosophy-customer-visits-' + new Date().toISOString().slice(0, 10) + '.csv', csv, 'text/csv;charset=utf-8;');
+          showToast(isEn() ? 'Visits CSV exported' : 'ส่งออกฐานข้อมูลเข้าพบลูกค้า CSV เรียบร้อย', 'success');
+        } catch (err) {
+          showToast(err.message, 'error');
+        }
+      });
+    }
+    if ($('visit-form')) {
+      $('visit-form').addEventListener('submit', function (e) {
+        e.preventDefault();
+        var id = $('vst-id').value;
+        var payload = {
+          visitDate: $('vst-date').value,
+          visitTime: $('vst-time').value,
+          customerCompany: $('vst-company').value,
+          status: $('vst-status').value,
+          contactName: $('vst-contact-name').value,
+          contactPosition: $('vst-contact-pos').value,
+          contactPhone: $('vst-contact-phone').value,
+          assignedTo: $('vst-assigned').value,
+          customerBusiness: $('vst-business').value,
+          interestedIn: $('vst-interested').value,
+          linkedTrialId: $('vst-linked-trial') ? $('vst-linked-trial').value : '',
+          visitNotes: $('vst-notes').value
+        };
+        try {
+          if (id) {
+            Store.updateVisit(id, payload);
+            showToast((isEn() ? 'Updated visit ' : 'อัปเดตนัดหมาย ') + id, 'success');
+          } else {
+            var created = Store.createVisit(payload);
+            showToast((isEn() ? 'Scheduled visit ' : 'บันทึกนัดหมาย ') + created.id, 'success');
+          }
+          closeModal('visit-modal');
+          renderCurrentView();
+        } catch (err) {
+          showToast(err.message, 'error');
+        }
+      });
+    }
+
+    [
+      'rec-cust-toollife', 'rec-ach-toollife', 'rec-tl-unit', 'rec-status',
+      'rec-cust-price', 'rec-our-price', 'rec-cust-cycle', 'rec-our-cycle', 'rec-monthly-vol'
+    ].forEach(function (id) {
+      var el = $(id);
+      if (el) {
+        el.addEventListener('input', updateModalToolLifeAndCostPreview);
+        el.addEventListener('change', updateModalToolLifeAndCostPreview);
+      }
+    });
+
+    ['cost-cust-price', 'cost-our-price', 'cost-cust-cycle', 'cost-our-cycle', 'cost-monthly-vol'].forEach(function (id) {
+      var el = $(id);
+      if (el) {
+        el.addEventListener('input', function () { updateCostModalLiveResult(null); });
+      }
+    });
+
+    if ($('cost-form')) {
+      $('cost-form').addEventListener('submit', function (e) {
+        e.preventDefault();
+        try {
+          Store.updateCostTime($('cost-rec-id').value, {
+            customerToolPrice: $('cost-cust-price').value,
+            ourToolPrice: $('cost-our-price').value,
+            customerCycleTimeSec: $('cost-cust-cycle').value,
+            ourCycleTimeSec: $('cost-our-cycle').value,
+            monthlyVolume: $('cost-monthly-vol').value
+          });
+          closeModal('cost-modal');
+          showToast(isEn() ? 'Cost & Time Down saved' : 'บันทึกการคำนวณ Cost & Time Down แล้ว', 'success');
+          renderCurrentView();
+        } catch (err) {
+          showToast(err.message, 'error');
+        }
+      });
+    }
+
+    $('rec-images-input').addEventListener('change', function (e) {
+      var files = Array.prototype.slice.call(e.target.files || []);
+      files.forEach(function (f) {
+        resizeAndReadImage(f, function (imgObj) {
+          ui.modalImages.push({
+            id: 'IMG-' + Date.now().toString(36).toUpperCase() + '-' + ui.modalImages.length,
+            name: imgObj.name,
+            caption: imgObj.caption,
+            dataUrl: imgObj.dataUrl,
+            uploadedAt: new Date().toISOString()
+          });
+          renderModalPhotosPreview();
+        });
+      });
+      e.target.value = '';
+    });
+
+    $('rec-photos-preview').addEventListener('click', function (e) {
+      var rm = e.target.closest('[data-remove-modal-photo]');
+      if (rm) {
+        var idx = parseInt(rm.getAttribute('data-remove-modal-photo'), 10);
+        if (!isNaN(idx)) {
+          ui.modalImages.splice(idx, 1);
+          renderModalPhotosPreview();
+        }
+      }
+    });
+
+    $('record-form').addEventListener('submit', function (e) {
+      e.preventDefault();
+      var id = $('rec-id').value;
+      var lines = $('rec-checklist-text').value
+        .split('\n')
+        .map(function (s) { return s.trim(); })
+        .filter(Boolean);
+
+      var existing = id ? Store.getRecordById(id) : null;
+      var checklist = lines.map(function (label, idx) {
+        var oldItem = existing && existing.checklist && existing.checklist.find(function (c) { return c.label === label; });
+        return {
+          id: oldItem ? oldItem.id : ('c' + (idx + 1) + '_' + Date.now().toString(36)),
+          label: label,
+          done: oldItem ? oldItem.done : false
+        };
+      });
+
+      var payload = {
+        customer: $('rec-customer').value,
+        productName: $('rec-product').value,
+        sku: $('rec-sku').value,
+        category: $('rec-category').value,
+        testType: $('rec-test-type').value,
+        workpieceMaterial: $('rec-material').value,
+        cuttingCondition: $('rec-cutting-condition').value,
+        customerToolLife: $('rec-cust-toollife').value,
+        achievedToolLife: $('rec-ach-toollife').value,
+        toolLifeUnit: $('rec-tl-unit').value,
+        customerToolPrice: $('rec-cust-price').value,
+        ourToolPrice: $('rec-our-price').value,
+        customerCycleTimeSec: $('rec-cust-cycle').value,
+        ourCycleTimeSec: $('rec-our-cycle').value,
+        monthlyVolume: $('rec-monthly-vol').value,
+        status: $('rec-status').value,
+        priority: $('rec-priority').value,
+        score: $('rec-score').value,
+        testedAt: $('rec-date').value,
+        tester: $('rec-tester').value,
+        defectReason: $('rec-defect').value,
+        images: ui.modalImages,
+        checklist: checklist,
+        initialNote: $('rec-initial-note').value
+      };
+
+      try {
+        if (id) {
+          Store.updateRecord(id, payload);
+          showToast((isEn() ? 'Updated ' : 'อัปเดตรายการ ') + id, 'success');
+        } else {
+          var created = Store.createRecord(payload);
+          showToast((isEn() ? 'Created ' : 'บันทึกผลทดสอบ ') + created.id, 'success');
+        }
+        closeModal('record-modal');
+        renderCurrentView();
+      } catch (err) {
+        showToast(err.message, 'error');
+      }
+    });
+
+    if ($('user-form')) {
+      $('user-form').addEventListener('submit', function (e) {
+        e.preventDefault();
+        try {
+          var created = Store.createUser({
+            name: $('usr-name').value,
+            username: $('usr-username').value,
+            role: $('usr-role').value,
+            department: $('usr-dept').value,
+            password: $('usr-pass').value
+          });
+          closeModal('user-modal');
+          showToast((isEn() ? 'Created user ' : 'สร้างบัญชี ') + created.username, 'success');
+          renderCurrentView();
+        } catch (err) {
+          showToast(err.message, 'error');
+        }
+      });
+    }
+
+    /* Records toolbar filters */
+    $('status-filter-pills').addEventListener('click', function (e) {
+      var btn = e.target.closest('[data-filter-status]');
+      if (!btn) return;
+      ui.statusFilter = btn.getAttribute('data-filter-status');
+      renderRecordsView(Store.getRecords());
+    });
+
+    $('records-search').addEventListener('input', function (e) {
+      ui.searchQuery = e.target.value;
+      renderRecordsView(Store.getRecords());
+    });
+
+    $('records-customer-filter').addEventListener('change', function (e) {
+      ui.customerFilter = e.target.value;
+      renderRecordsView(Store.getRecords());
+    });
+
+    $('records-toollife-filter').addEventListener('change', function (e) {
+      ui.toolLifeFilter = e.target.value;
+      renderRecordsView(Store.getRecords());
+    });
+
+    $('records-category-filter').addEventListener('change', function (e) {
+      ui.categoryFilter = e.target.value;
+      renderRecordsView(Store.getRecords());
+    });
+
+    $('records-sort').addEventListener('change', function (e) {
+      ui.sortBy = e.target.value;
+      renderRecordsView(Store.getRecords());
+    });
+
+    if ($('audit-search')) {
+      $('audit-search').addEventListener('input', function (e) {
+        ui.auditSearch = e.target.value;
+        renderAuditView();
+      });
+    }
+
+    if ($('audit-action-filter')) {
+      $('audit-action-filter').addEventListener('change', function (e) {
+        ui.auditAction = e.target.value;
+        renderAuditView();
+      });
+    }
+
+    /* Global delegated clicks */
+    document.addEventListener('click', function (e) {
+      var lbImg = e.target.closest('[data-lightbox-src]');
+      if (lbImg) {
+        openLightbox(lbImg.getAttribute('data-lightbox-src'), lbImg.getAttribute('data-lightbox-cap'));
+        return;
+      }
+
+      var costBtn = e.target.closest('[data-open-cost]');
+      if (costBtn) {
+        openCostModal(costBtn.getAttribute('data-open-cost'));
+        return;
+      }
+
+      var reportBtn = e.target.closest('[data-open-report]');
+      if (reportBtn) {
+        openReportModal(reportBtn.getAttribute('data-open-report'));
+        return;
+      }
+
+      var drawerBtn = e.target.closest('[data-open-drawer]');
+      if (drawerBtn) {
+        openDrawer(drawerBtn.getAttribute('data-open-drawer'));
+        return;
+      }
+
+      var openVisitBtn = e.target.closest('[data-open-visit]');
+      if (openVisitBtn) {
+        openVisitDrawer(openVisitBtn.getAttribute('data-open-visit'));
+        return;
+      }
+
+      var addVisitDateBtn = e.target.closest('[data-add-visit-date]');
+      if (addVisitDateBtn) {
+        openVisitModal(null, addVisitDateBtn.getAttribute('data-add-visit-date'));
+        return;
+      }
+
+      var editVisitBtn = e.target.closest('[data-edit-visit]');
+      if (editVisitBtn) {
+        openVisitModal(editVisitBtn.getAttribute('data-edit-visit'));
+        return;
+      }
+
+      var delVisitBtn = e.target.closest('[data-delete-visit]');
+      if (delVisitBtn) {
+        var vid = delVisitBtn.getAttribute('data-delete-visit');
+        if (window.confirm((isEn() ? 'Delete visit ' : 'ยืนยันลบนัดหมาย ') + vid + '?')) {
+          try {
+            Store.deleteVisit(vid);
+            if (ui.drawerVisitId === vid) closeDrawer();
+            showToast((isEn() ? 'Deleted visit ' : 'ลบนัดหมาย ') + vid, 'info');
+            renderCurrentView();
+          } catch (err) {
+            showToast(err.message, 'error');
+          }
+        }
+        return;
+      }
+
+      var editBtn = e.target.closest('[data-edit-record]');
+      if (editBtn) {
+        openRecordModal(editBtn.getAttribute('data-edit-record'));
+        return;
+      }
+
+      var delBtn = e.target.closest('[data-delete-record]');
+      if (delBtn) {
+        var id = delBtn.getAttribute('data-delete-record');
+        if (window.confirm((isEn() ? 'Confirm delete ' : 'ยืนยันการลบรายการทดสอบ ') + id + '?')) {
+          try {
+            Store.deleteRecord(id);
+            if (ui.drawerRecordId === id) closeDrawer();
+            showToast((isEn() ? 'Deleted ' : 'ลบรายการ ') + id, 'info');
+            renderCurrentView();
+          } catch (err) {
+            showToast(err.message, 'error');
+          }
+        }
+        return;
+      }
+
+      var activeBtn = e.target.closest('[data-toggle-active]');
+      if (activeBtn) {
+        try {
+          Store.updateUser(activeBtn.getAttribute('data-toggle-active'), {
+            active: activeBtn.getAttribute('data-next-active') === 'true'
+          });
+          showToast(isEn() ? 'User status updated' : 'อัปเดตสถานะบัญชีเรียบร้อย', 'success');
+          renderUsersView();
+        } catch (err) {
+          showToast(err.message, 'error');
+        }
+      }
+    });
+
+    document.addEventListener('change', function (e) {
+      var quickSelect = e.target.closest('[data-quick-status]');
+      if (quickSelect) {
+        var recId = quickSelect.getAttribute('data-quick-status');
+        try {
+          Store.updateStatus(recId, quickSelect.value);
+          showToast(recId + ' → ' + quickSelect.value, 'success');
+          renderCurrentView();
+        } catch (err) {
+          showToast(err.message, 'error');
+        }
+        return;
+      }
+
+      var roleSelect = e.target.closest('[data-user-role-select]');
+      if (roleSelect) {
+        try {
+          Store.updateUser(roleSelect.getAttribute('data-user-role-select'), {
+            role: roleSelect.value
+          });
+          showToast(isEn() ? 'Role updated' : 'เปลี่ยนสิทธิ์ผู้ใช้เรียบร้อย', 'success');
+          renderUsersView();
+        } catch (err) {
+          showToast(err.message, 'error');
+        }
+      }
+    });
+
+    /* Export / Import / Reset */
+    $('export-csv-btn').addEventListener('click', function () {
+      try {
+        var csv = Store.exportCsv();
+        triggerDownload('active-philosophy-cutting-tool-qa-' + new Date().toISOString().slice(0, 10) + '.csv', csv, 'text/csv;charset=utf-8;');
+        showToast(isEn() ? 'CSV exported' : 'ส่งออกไฟล์ CSV เรียบร้อย', 'success');
+        if (ui.view === 'audit') renderAuditView();
+      } catch (err) {
+        showToast(err.message, 'error');
+      }
+    });
+
+    if ($('export-json-btn')) {
+      $('export-json-btn').addEventListener('click', function () {
+        try {
+          var json = Store.exportJson();
+          triggerDownload('active-philosophy-qa-backup-' + new Date().toISOString().slice(0, 10) + '.json', json, 'application/json');
+          showToast(isEn() ? 'JSON backup saved' : 'สำรองข้อมูล JSON เรียบร้อย', 'success');
+          if (ui.view === 'audit') renderAuditView();
+        } catch (err) {
+          showToast(err.message, 'error');
+        }
+      });
+    }
+
+    if ($('import-json-input')) {
+      $('import-json-input').addEventListener('change', function (e) {
+        var file = e.target.files && e.target.files[0];
+        if (!file) return;
+        var reader = new FileReader();
+        reader.onload = function () {
+          try {
+            Store.importJson(String(reader.result || ''));
+            showToast(isEn() ? 'JSON restored' : 'นำเข้าข้อมูล JSON สำเร็จ', 'success');
+            renderCurrentView();
+          } catch (err) {
+            showToast(err.message, 'error');
+          } finally {
+            e.target.value = '';
+          }
+        };
+        reader.readAsText(file);
+      });
+    }
+
+    if ($('reset-demo-btn')) {
+      $('reset-demo-btn').addEventListener('click', function () {
+        if (window.confirm(isEn() ? 'Reset all data to initial demo dataset?' : 'ต้องการรีเซ็ตข้อมูลทั้งหมดกลับเป็นข้อมูลตัวอย่างเริ่มต้นหรือไม่?')) {
+          try {
+            Store.resetDemoData();
+            closeDrawer();
+            showToast(isEn() ? 'Demo data reset' : 'รีเซ็ตข้อมูลกลับเป็นค่าเริ่มต้นแล้ว', 'info');
+            renderCurrentView();
+          } catch (err) {
+            showToast(err.message, 'error');
+          }
+        }
+      });
+    }
+  }
+
+  /* ---------- Init ---------- */
+  populateSelectOptions();
+  bindEvents();
+  applyLanguage();
+  syncAuthView();
+})();

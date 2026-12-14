@@ -1,0 +1,1224 @@
+/* ==========================================================================
+   QA Pulse — Active Philosophy (Thailand) Co., Ltd.
+   State Management, Auth, RBAC (Admin/Staff/Viewer), Cost & Time Down
+   ========================================================================== */
+(function (global) {
+  'use strict';
+
+  var STORAGE_KEY = 'qa_pulse_state_v4';
+  var SESSION_KEY = 'qa_pulse_session_v1';
+
+  function createMemoryStorage() {
+    var mem = {};
+    return {
+      getItem: function (k) { return Object.prototype.hasOwnProperty.call(mem, k) ? mem[k] : null; },
+      setItem: function (k, v) { mem[k] = String(v); },
+      removeItem: function (k) { delete mem[k]; }
+    };
+  }
+
+  function getStorage() {
+    try {
+      if (typeof global.localStorage !== 'undefined' && global.localStorage !== null) {
+        var probe = '__qa_probe__';
+        global.localStorage.setItem(probe, '1');
+        global.localStorage.removeItem(probe);
+        return global.localStorage;
+      }
+    } catch (e) {
+      // Fallback
+    }
+    return createMemoryStorage();
+  }
+
+  var storage = getStorage();
+
+  function clone(obj) {
+    return JSON.parse(JSON.stringify(obj));
+  }
+
+  function nowIso() {
+    return new Date().toISOString();
+  }
+
+  function todayDate() {
+    return new Date().toISOString().slice(0, 10);
+  }
+
+  function loadState() {
+    var raw = storage.getItem(STORAGE_KEY);
+    if (!raw) {
+      var seed = global.QAData.createSeedState();
+      storage.setItem(STORAGE_KEY, JSON.stringify(seed));
+      return seed;
+    }
+    try {
+      var parsed = JSON.parse(raw);
+      if (!parsed || !Array.isArray(parsed.records) || !Array.isArray(parsed.users)) {
+        throw new Error('Invalid stored schema');
+      }
+      if (!Array.isArray(parsed.auditLogs)) parsed.auditLogs = [];
+      if (!Array.isArray(parsed.visits)) parsed.visits = [];
+      return parsed;
+    } catch (e) {
+      var fallback = global.QAData.createSeedState();
+      storage.setItem(STORAGE_KEY, JSON.stringify(fallback));
+      return fallback;
+    }
+  }
+
+  var state = loadState();
+  var currentUserId = storage.getItem(SESSION_KEY) || null;
+
+  function saveState() {
+    try {
+      storage.setItem(STORAGE_KEY, JSON.stringify(state));
+    } catch (e) {
+      throw new Error('พื้นที่จัดเก็บบนเบราว์เซอร์เต็ม (กรุณาลบรูปขนาดใหญ่หรือสำรองข้อมูล JSON)');
+    }
+  }
+
+  function getCurrentUser() {
+    if (!currentUserId) return null;
+    for (var i = 0; i < state.users.length; i++) {
+      if (state.users[i].id === currentUserId && state.users[i].active) {
+        return clone(state.users[i]);
+      }
+    }
+    currentUserId = null;
+    storage.removeItem(SESSION_KEY);
+    return null;
+  }
+
+  function requireAuth() {
+    var user = getCurrentUser();
+    if (!user) throw new Error('กรุณาเข้าสู่ระบบก่อนทำรายการ / Please sign in first');
+    return user;
+  }
+
+  function requireEditor() {
+    var user = requireAuth();
+    if (user.role !== 'Admin' && user.role !== 'Staff') {
+      throw new Error('บัญชีผู้ใช้งานทั่วไป (Viewer) สามารถดูและดาวน์โหลดรายงานได้เท่านั้น');
+    }
+    return user;
+  }
+
+  function requireAdmin() {
+    var user = requireAuth();
+    if (user.role !== 'Admin') {
+      throw new Error('สิทธิ์ไม่เพียงพอ: เฉพาะผู้ดูแลระบบ (Admin) เท่านั้น');
+    }
+    return user;
+  }
+
+  function appendAudit(actor, action, targetId, summary) {
+    var entry = {
+      id: 'LOG-' + Date.now().toString(36).toUpperCase(),
+      timestamp: nowIso(),
+      actorId: actor.id,
+      actorName: actor.name,
+      actorRole: actor.role,
+      action: action,
+      targetId: targetId || '-',
+      summary: summary
+    };
+    state.auditLogs.unshift(entry);
+    if (state.auditLogs.length > 500) {
+      state.auditLogs = state.auditLogs.slice(0, 500);
+    }
+    return entry;
+  }
+
+  function getToolLifeAssessment(record) {
+    var baseline = Number(record.customerToolLife || 0);
+    var achieved = Number(record.achievedToolLife || 0);
+    var unit = record.toolLifeUnit || 'holes';
+
+    if (baseline <= 0) {
+      return {
+        state: 'no_target',
+        pct: 0,
+        diff: 0,
+        label: 'ไม่ระบุเป้าเดิม',
+        unit: unit
+      };
+    }
+
+    var pct = Math.round((achieved / baseline) * 100);
+    var diff = achieved - baseline;
+
+    if (achieved >= baseline) {
+      return {
+        state: 'achieved',
+        pct: pct,
+        diff: diff,
+        label: 'Achieved (' + pct + '%)',
+        unit: unit
+      };
+    }
+
+    if (record.status === 'Pending' || record.status === 'In Progress') {
+      return {
+        state: 'testing',
+        pct: pct,
+        diff: diff,
+        label: 'Testing (' + pct + '%)',
+        unit: unit
+      };
+    }
+
+    return {
+      state: 'not_achieved',
+      pct: pct,
+      diff: diff,
+      label: 'Not Achieved (' + pct + '%)',
+      unit: unit
+    };
+  }
+
+  function getCostTimeAssessment(record) {
+    var custPrice = Number(record.customerToolPrice || 0);
+    var ourPrice = Number(record.ourToolPrice || 0);
+    var custLife = Number(record.customerToolLife || 0);
+    var ourLife = Number(record.achievedToolLife || 0);
+    var custCycle = Number(record.customerCycleTimeSec || 0);
+    var ourCycle = Number(record.ourCycleTimeSec || 0);
+    var monthlyVol = Number(record.monthlyVolume || 0);
+
+    var hasPriceData = custPrice > 0 && ourPrice > 0 && custLife > 0 && ourLife > 0;
+    var custCostPerUnit = hasPriceData ? custPrice / custLife : 0;
+    var ourCostPerUnit = hasPriceData ? ourPrice / ourLife : 0;
+    var costSavedPerUnit = hasPriceData ? custCostPerUnit - ourCostPerUnit : 0;
+    var costDownPct = (hasPriceData && custCostPerUnit > 0)
+      ? Math.round(((costSavedPerUnit / custCostPerUnit) * 100) * 10) / 10
+      : 0;
+    var moneySavedPerLife = hasPriceData ? Math.round(costSavedPerUnit * ourLife) : 0;
+    var moneySavedPerMonth = (hasPriceData && monthlyVol > 0)
+      ? Math.round(costSavedPerUnit * monthlyVol)
+      : 0;
+
+    var hasTimeData = custCycle > 0 && ourCycle > 0;
+    var timeSavedPerUnitSec = hasTimeData ? Math.round((custCycle - ourCycle) * 100) / 100 : 0;
+    var timeDownPct = (hasTimeData && custCycle > 0)
+      ? Math.round(((timeSavedPerUnitSec / custCycle) * 100) * 10) / 10
+      : 0;
+    var timeSavedPerLifeMin = hasTimeData && ourLife > 0
+      ? Math.round(((timeSavedPerUnitSec * ourLife) / 60) * 10) / 10
+      : 0;
+    var timeSavedPerMonthMin = (hasTimeData && monthlyVol > 0)
+      ? Math.round(((timeSavedPerUnitSec * monthlyVol) / 60) * 10) / 10
+      : 0;
+
+    return {
+      hasPriceData: hasPriceData,
+      custCostPerUnit: custCostPerUnit,
+      ourCostPerUnit: ourCostPerUnit,
+      costSavedPerUnit: costSavedPerUnit,
+      costDownPct: costDownPct,
+      moneySavedPerLife: moneySavedPerLife,
+      moneySavedPerMonth: moneySavedPerMonth,
+      hasTimeData: hasTimeData,
+      timeSavedPerUnitSec: timeSavedPerUnitSec,
+      timeDownPct: timeDownPct,
+      timeSavedPerLifeMin: timeSavedPerLifeMin,
+      timeSavedPerMonthMin: timeSavedPerMonthMin,
+      monthlyVolume: monthlyVol
+    };
+  }
+
+  function login(username, password) {
+    var cleanUser = String(username || '').trim().toLowerCase();
+    var cleanPass = String(password || '');
+    if (!cleanUser || !cleanPass) {
+      return { ok: false, error: 'กรุณากรอกชื่อผู้ใช้และรหัสผ่าน' };
+    }
+    var hash = global.QAData.sha256Hex(cleanPass);
+    for (var i = 0; i < state.users.length; i++) {
+      var u = state.users[i];
+      if (u.username.toLowerCase() === cleanUser) {
+        if (!u.active) {
+          return { ok: false, error: 'บัญชีนี้ถูกระงับการใช้งาน กรุณาติดต่อ Admin' };
+        }
+        if (u.passwordHash !== hash) {
+          return { ok: false, error: 'ชื่อผู้ใช้หรือรหัสผ่านไม่ถูกต้อง' };
+        }
+        u.lastLogin = nowIso();
+        currentUserId = u.id;
+        storage.setItem(SESSION_KEY, u.id);
+        appendAudit(u, 'LOGIN', u.id, 'เข้าสู่ระบบสำเร็จ (' + u.role + ')');
+        saveState();
+        return { ok: true, user: clone(u) };
+      }
+    }
+    return { ok: false, error: 'ชื่อผู้ใช้หรือรหัสผ่านไม่ถูกต้อง' };
+  }
+
+  function logout() {
+    var user = getCurrentUser();
+    if (user) {
+      appendAudit(user, 'LOGOUT', user.id, 'ออกจากระบบ');
+      saveState();
+    }
+    currentUserId = null;
+    storage.removeItem(SESSION_KEY);
+  }
+
+  function nextRecordId() {
+    var year = new Date().getFullYear();
+    var maxNum = 0;
+    state.records.forEach(function (r) {
+      var m = String(r.id).match(/(\d+)$/);
+      if (m) {
+        var n = parseInt(m[1], 10);
+        if (n > maxNum) maxNum = n;
+      }
+    });
+    var next = String(maxNum + 1);
+    while (next.length < 3) next = '0' + next;
+    return 'QA-' + year + '-' + next;
+  }
+
+  function sanitizeScore(val) {
+    var num = Number(val);
+    if (isNaN(num)) return 0;
+    return Math.max(0, Math.min(100, Math.round(num)));
+  }
+
+  function sanitizeNonNeg(val) {
+    var num = Number(val);
+    if (isNaN(num) || num < 0) return 0;
+    return Math.round(num * 100) / 100;
+  }
+
+  function sanitizeImages(list) {
+    if (!Array.isArray(list)) return [];
+    return list.filter(function (img) {
+      return img && img.dataUrl;
+    }).map(function (img, idx) {
+      return {
+        id: img.id || ('IMG-' + Date.now().toString(36).toUpperCase() + '-' + idx),
+        name: String(img.name || 'inspection.jpg'),
+        caption: String(img.caption || '').trim(),
+        dataUrl: String(img.dataUrl),
+        uploadedAt: img.uploadedAt || nowIso()
+      };
+    });
+  }
+
+  function getRecords() {
+    requireAuth();
+    return clone(state.records);
+  }
+
+  function getRecordById(id) {
+    requireAuth();
+    for (var i = 0; i < state.records.length; i++) {
+      if (state.records[i].id === id) return clone(state.records[i]);
+    }
+    return null;
+  }
+
+  function getCustomers() {
+    var map = {};
+    state.records.forEach(function (r) {
+      if (r.customer && String(r.customer).trim()) {
+        map[String(r.customer).trim()] = true;
+      }
+    });
+    return Object.keys(map).sort();
+  }
+
+  function createRecord(payload) {
+    var actor = requireEditor();
+    var customer = String(payload.customer || '').trim();
+    var productName = String(payload.productName || '').trim();
+    var sku = String(payload.sku || '').trim();
+    if (!customer || !productName || !sku) {
+      throw new Error('กรุณาระบุชื่อลูกค้า ชื่อสินค้า (Drill/Tool) และรหัส SKU / Batch');
+    }
+
+    var checklistItems = Array.isArray(payload.checklist) && payload.checklist.length > 0
+      ? payload.checklist.map(function (c, idx) {
+          return {
+            id: c.id || ('c' + (idx + 1)),
+            label: String(c.label || '').trim(),
+            done: Boolean(c.done)
+          };
+        }).filter(function (c) { return c.label; })
+      : [
+          { id: 'c1', label: 'ตรวจสอบขนาดรูเจาะและผิวงานตามสเปกลูกค้า', done: false },
+          { id: 'c2', label: 'วัดค่าการสึกหรอ Flank Wear (VB)', done: false }
+        ];
+
+    var unit = global.QAData.TOOL_LIFE_UNITS.indexOf(payload.toolLifeUnit) !== -1
+      ? payload.toolLifeUnit
+      : 'holes';
+
+    var record = {
+      id: nextRecordId(),
+      customer: customer,
+      productName: productName,
+      sku: sku,
+      category: payload.category || global.QAData.CATEGORIES[0],
+      testType: payload.testType || global.QAData.TEST_TYPES[0],
+      workpieceMaterial: String(payload.workpieceMaterial || '').trim(),
+      cuttingCondition: String(payload.cuttingCondition || '').trim(),
+      customerToolLife: sanitizeNonNeg(payload.customerToolLife),
+      achievedToolLife: sanitizeNonNeg(payload.achievedToolLife),
+      toolLifeUnit: unit,
+      customerToolPrice: sanitizeNonNeg(payload.customerToolPrice),
+      ourToolPrice: sanitizeNonNeg(payload.ourToolPrice),
+      customerCycleTimeSec: sanitizeNonNeg(payload.customerCycleTimeSec),
+      ourCycleTimeSec: sanitizeNonNeg(payload.ourCycleTimeSec),
+      monthlyVolume: sanitizeNonNeg(payload.monthlyVolume),
+      status: global.QAData.STATUS_META[payload.status] ? payload.status : 'Pending',
+      priority: global.QAData.PRIORITY_META[payload.priority] ? payload.priority : 'Medium',
+      score: sanitizeScore(payload.score),
+      defectReason: String(payload.defectReason || '').trim(),
+      tester: String(payload.tester || actor.name).trim(),
+      testedAt: payload.testedAt || todayDate(),
+      updatedAt: nowIso(),
+      images: sanitizeImages(payload.images),
+      checklist: checklistItems,
+      notes: []
+    };
+
+    if (payload.initialNote && String(payload.initialNote).trim()) {
+      record.notes.push({
+        id: 'N-' + Date.now().toString(36).toUpperCase(),
+        author: actor.name,
+        role: actor.role,
+        text: String(payload.initialNote).trim(),
+        createdAt: nowIso()
+      });
+    }
+
+    var tl = getToolLifeAssessment(record);
+    state.records.unshift(record);
+    appendAudit(
+      actor,
+      'CREATE_RECORD',
+      record.id,
+      'สร้างผลทดสอบ ' + record.id + ' สำหรับลูกค้า ' + record.customer + ' (' + record.productName + ') · ' + tl.label
+    );
+    saveState();
+    return clone(record);
+  }
+
+  function updateRecord(id, patch) {
+    var actor = requireEditor();
+    var target = null;
+    for (var i = 0; i < state.records.length; i++) {
+      if (state.records[i].id === id) {
+        target = state.records[i];
+        break;
+      }
+    }
+    if (!target) throw new Error('ไม่พบรายการทดสอบที่ต้องการแก้ไข');
+
+    var changes = [];
+    if (patch.customer !== undefined) {
+      var nextCust = String(patch.customer).trim();
+      if (!nextCust) throw new Error('ชื่อลูกค้าห้ามว่าง');
+      if (nextCust !== target.customer) {
+        changes.push('ลูกค้า: ' + target.customer + ' → ' + nextCust);
+        target.customer = nextCust;
+      }
+    }
+    if (patch.productName !== undefined) {
+      var nextName = String(patch.productName).trim();
+      if (!nextName) throw new Error('ชื่อสินค้าห้ามว่าง');
+      if (nextName !== target.productName) {
+        changes.push('สินค้า: ' + target.productName + ' → ' + nextName);
+        target.productName = nextName;
+      }
+    }
+    if (patch.sku !== undefined) {
+      var nextSku = String(patch.sku).trim();
+      if (!nextSku) throw new Error('รหัส SKU / Batch ห้ามว่าง');
+      if (nextSku !== target.sku) {
+        changes.push('SKU: ' + target.sku + ' → ' + nextSku);
+        target.sku = nextSku;
+      }
+    }
+    if (patch.category && patch.category !== target.category) {
+      changes.push('หมวดหมู่: ' + target.category + ' → ' + patch.category);
+      target.category = patch.category;
+    }
+    if (patch.testType && patch.testType !== target.testType) {
+      changes.push('ประเภททดสอบ: ' + target.testType + ' → ' + patch.testType);
+      target.testType = patch.testType;
+    }
+    if (patch.workpieceMaterial !== undefined) {
+      var nextMat = String(patch.workpieceMaterial).trim();
+      if (nextMat !== (target.workpieceMaterial || '')) {
+        changes.push('วัสดุชิ้นงาน: ' + nextMat);
+        target.workpieceMaterial = nextMat;
+      }
+    }
+    if (patch.cuttingCondition !== undefined) {
+      var nextCond = String(patch.cuttingCondition).trim();
+      if (nextCond !== (target.cuttingCondition || '')) {
+        changes.push('อัปเดต Cutting Condition');
+        target.cuttingCondition = nextCond;
+      }
+    }
+    if (patch.customerToolLife !== undefined) {
+      var nextBase = sanitizeNonNeg(patch.customerToolLife);
+      if (nextBase !== Number(target.customerToolLife || 0)) {
+        changes.push('เป้า Tool Life ลูกค้า: ' + target.customerToolLife + ' → ' + nextBase);
+        target.customerToolLife = nextBase;
+      }
+    }
+    if (patch.achievedToolLife !== undefined) {
+      var nextAch = sanitizeNonNeg(patch.achievedToolLife);
+      if (nextAch !== Number(target.achievedToolLife || 0)) {
+        changes.push('Tool Life ที่ทำได้: ' + target.achievedToolLife + ' → ' + nextAch);
+        target.achievedToolLife = nextAch;
+      }
+    }
+    if (patch.toolLifeUnit && global.QAData.TOOL_LIFE_UNITS.indexOf(patch.toolLifeUnit) !== -1 && patch.toolLifeUnit !== target.toolLifeUnit) {
+      changes.push('หน่วย: ' + target.toolLifeUnit + ' → ' + patch.toolLifeUnit);
+      target.toolLifeUnit = patch.toolLifeUnit;
+    }
+    if (patch.customerToolPrice !== undefined) target.customerToolPrice = sanitizeNonNeg(patch.customerToolPrice);
+    if (patch.ourToolPrice !== undefined) target.ourToolPrice = sanitizeNonNeg(patch.ourToolPrice);
+    if (patch.customerCycleTimeSec !== undefined) target.customerCycleTimeSec = sanitizeNonNeg(patch.customerCycleTimeSec);
+    if (patch.ourCycleTimeSec !== undefined) target.ourCycleTimeSec = sanitizeNonNeg(patch.ourCycleTimeSec);
+    if (patch.monthlyVolume !== undefined) target.monthlyVolume = sanitizeNonNeg(patch.monthlyVolume);
+
+    if (patch.status && global.QAData.STATUS_META[patch.status] && patch.status !== target.status) {
+      changes.push('สถานะ: ' + target.status + ' → ' + patch.status);
+      target.status = patch.status;
+    }
+    if (patch.priority && global.QAData.PRIORITY_META[patch.priority] && patch.priority !== target.priority) {
+      changes.push('ความสำคัญ: ' + target.priority + ' → ' + patch.priority);
+      target.priority = patch.priority;
+    }
+    if (patch.score !== undefined) {
+      var nextScore = sanitizeScore(patch.score);
+      if (nextScore !== target.score) {
+        changes.push('คะแนน: ' + target.score + ' → ' + nextScore);
+        target.score = nextScore;
+      }
+    }
+    if (patch.defectReason !== undefined) {
+      var nextDefect = String(patch.defectReason).trim();
+      if (nextDefect !== (target.defectReason || '')) {
+        changes.push('สาเหตุ/การสึกหรอ: ' + (nextDefect || '(ล้างค่า)'));
+        target.defectReason = nextDefect;
+      }
+    }
+    if (patch.tester !== undefined) {
+      var nextTester = String(patch.tester).trim() || target.tester;
+      if (nextTester !== target.tester) {
+        changes.push('ผู้ทดสอบ: ' + target.tester + ' → ' + nextTester);
+        target.tester = nextTester;
+      }
+    }
+    if (patch.testedAt && patch.testedAt !== target.testedAt) {
+      changes.push('วันที่ทดสอบ: ' + target.testedAt + ' → ' + patch.testedAt);
+      target.testedAt = patch.testedAt;
+    }
+    if (Array.isArray(patch.images)) {
+      var nextImages = sanitizeImages(patch.images);
+      if (nextImages.length !== (target.images || []).length) {
+        changes.push('อัปเดตรูปภาพ (' + nextImages.length + ' รูป)');
+      }
+      target.images = nextImages;
+    }
+    if (Array.isArray(patch.checklist)) {
+      target.checklist = patch.checklist.map(function (c, idx) {
+        return {
+          id: c.id || ('c' + (idx + 1)),
+          label: String(c.label || '').trim(),
+          done: Boolean(c.done)
+        };
+      }).filter(function (c) { return c.label; });
+      changes.push('อัปเดตรายการตรวจเช็ก (' + target.checklist.length + ' ข้อ)');
+    }
+
+    target.updatedAt = nowIso();
+    if (changes.length > 0) {
+      appendAudit(actor, 'UPDATE_RECORD', target.id, 'แก้ไข ' + target.id + ': ' + changes.join(' | '));
+      saveState();
+    }
+    return clone(target);
+  }
+
+  function updateCostTime(id, payload) {
+    var actor = requireEditor();
+    var target = null;
+    for (var i = 0; i < state.records.length; i++) {
+      if (state.records[i].id === id) {
+        target = state.records[i];
+        break;
+      }
+    }
+    if (!target) throw new Error('ไม่พบรายการทดสอบ');
+
+    target.customerToolPrice = sanitizeNonNeg(payload.customerToolPrice);
+    target.ourToolPrice = sanitizeNonNeg(payload.ourToolPrice);
+    target.customerCycleTimeSec = sanitizeNonNeg(payload.customerCycleTimeSec);
+    target.ourCycleTimeSec = sanitizeNonNeg(payload.ourCycleTimeSec);
+    target.monthlyVolume = sanitizeNonNeg(payload.monthlyVolume);
+    target.updatedAt = nowIso();
+
+    var ct = getCostTimeAssessment(target);
+    appendAudit(
+      actor,
+      'UPDATE_COST_TIME',
+      target.id,
+      'คำนวณ Cost/Time Down ' + target.id + ': Cost Down ' + ct.costDownPct + '% · Time Down ' + ct.timeDownPct + '%'
+    );
+    saveState();
+    return clone(target);
+  }
+
+  function updateStatus(id, newStatus) {
+    var actor = requireEditor();
+    if (!global.QAData.STATUS_META[newStatus]) {
+      throw new Error('สถานะไม่ถูกต้อง');
+    }
+    for (var i = 0; i < state.records.length; i++) {
+      if (state.records[i].id === id) {
+        var rec = state.records[i];
+        var oldStatus = rec.status;
+        if (oldStatus === newStatus) return clone(rec);
+        rec.status = newStatus;
+        rec.updatedAt = nowIso();
+        appendAudit(
+          actor,
+          'STATUS_CHANGE',
+          rec.id,
+          'เปลี่ยนสถานะ ' + rec.id + ' (' + rec.customer + ') จาก ' + oldStatus + ' → ' + newStatus
+        );
+        saveState();
+        return clone(rec);
+      }
+    }
+    throw new Error('ไม่พบรายการทดสอบ');
+  }
+
+  function toggleChecklistItem(recordId, itemId) {
+    var actor = requireEditor();
+    for (var i = 0; i < state.records.length; i++) {
+      if (state.records[i].id === recordId) {
+        var rec = state.records[i];
+        for (var j = 0; j < rec.checklist.length; j++) {
+          if (rec.checklist[j].id === itemId) {
+            rec.checklist[j].done = !rec.checklist[j].done;
+            rec.updatedAt = nowIso();
+            appendAudit(
+              actor,
+              'UPDATE_RECORD',
+              rec.id,
+              (rec.checklist[j].done ? 'ติ๊กผ่าน' : 'ยกเลิกติ๊กผ่าน') + ' "' + rec.checklist[j].label + '"'
+            );
+            saveState();
+            return clone(rec);
+          }
+        }
+      }
+    }
+    throw new Error('ไม่พบหัวข้อตรวจเช็ก');
+  }
+
+  function addNote(recordId, text) {
+    var actor = requireEditor();
+    var clean = String(text || '').trim();
+    if (!clean) throw new Error('กรุณากรอกข้อความหมายเหตุ');
+
+    for (var i = 0; i < state.records.length; i++) {
+      if (state.records[i].id === recordId) {
+        var rec = state.records[i];
+        var note = {
+          id: 'N-' + Date.now().toString(36).toUpperCase(),
+          author: actor.name,
+          role: actor.role,
+          text: clean,
+          createdAt: nowIso()
+        };
+        rec.notes.push(note);
+        rec.updatedAt = nowIso();
+        appendAudit(
+          actor,
+          'ADD_NOTE',
+          rec.id,
+          'เพิ่มหมายเหตุใน ' + rec.productName + ': ' + clean.slice(0, 90)
+        );
+        saveState();
+        return clone(rec);
+      }
+    }
+    throw new Error('ไม่พบรายการทดสอบ');
+  }
+
+  function addImage(recordId, imgPayload) {
+    var actor = requireEditor();
+    if (!imgPayload || !imgPayload.dataUrl) {
+      throw new Error('ไม่พบข้อมูลรูปภาพ');
+    }
+    for (var i = 0; i < state.records.length; i++) {
+      if (state.records[i].id === recordId) {
+        var rec = state.records[i];
+        if (!Array.isArray(rec.images)) rec.images = [];
+        var img = {
+          id: 'IMG-' + Date.now().toString(36).toUpperCase(),
+          name: String(imgPayload.name || 'tool-photo.jpg'),
+          caption: String(imgPayload.caption || '').trim(),
+          dataUrl: String(imgPayload.dataUrl),
+          uploadedAt: nowIso()
+        };
+        rec.images.push(img);
+        rec.updatedAt = nowIso();
+        appendAudit(
+          actor,
+          'ADD_IMAGE',
+          rec.id,
+          'อัปโหลดรูปภาพ "' + img.name + '" ใน ' + rec.id
+        );
+        saveState();
+        return clone(rec);
+      }
+    }
+    throw new Error('ไม่พบรายการทดสอบ');
+  }
+
+  function removeImage(recordId, imageId) {
+    var actor = requireEditor();
+    for (var i = 0; i < state.records.length; i++) {
+      if (state.records[i].id === recordId) {
+        var rec = state.records[i];
+        var imgs = rec.images || [];
+        for (var j = 0; j < imgs.length; j++) {
+          if (imgs[j].id === imageId) {
+            var removed = imgs.splice(j, 1)[0];
+            rec.updatedAt = nowIso();
+            appendAudit(actor, 'REMOVE_IMAGE', rec.id, 'ลบรูปภาพ "' + removed.name + '" ออกจาก ' + rec.id);
+            saveState();
+            return clone(rec);
+          }
+        }
+      }
+    }
+    throw new Error('ไม่พบรูปภาพที่ต้องการลบ');
+  }
+
+  function deleteRecord(id) {
+    var actor = requireAdmin();
+    for (var i = 0; i < state.records.length; i++) {
+      if (state.records[i].id === id) {
+        var removed = state.records.splice(i, 1)[0];
+        appendAudit(
+          actor,
+          'DELETE_RECORD',
+          removed.id,
+          'ลบรายการทดสอบ ' + removed.id + ' (' + removed.customer + ' - ' + removed.productName + ')'
+        );
+        saveState();
+        return true;
+      }
+    }
+    throw new Error('ไม่พบรายการทดสอบที่ต้องการลบ');
+  }
+
+  function getUsers() {
+    requireAdmin();
+    return state.users.map(function (u) {
+      return {
+        id: u.id,
+        username: u.username,
+        name: u.name,
+        role: u.role,
+        department: u.department,
+        active: u.active,
+        lastLogin: u.lastLogin
+      };
+    });
+  }
+
+  function createUser(payload) {
+    var actor = requireAdmin();
+    var username = String(payload.username || '').trim().toLowerCase();
+    var name = String(payload.name || '').trim();
+    var password = String(payload.password || '');
+    var role = (payload.role === 'Admin' || payload.role === 'Viewer') ? payload.role : 'Staff';
+    var department = String(payload.department || 'QA Team').trim();
+
+    if (!username || !name || password.length < 4) {
+      throw new Error('กรุณากรอกชื่อผู้ใช้ ชื่อ-นามสกุล และรหัสผ่านอย่างน้อย 4 ตัวอักษร');
+    }
+    for (var i = 0; i < state.users.length; i++) {
+      if (state.users[i].username.toLowerCase() === username) {
+        throw new Error('ชื่อผู้ใช้ "' + username + '" มีอยู่ในระบบแล้ว');
+      }
+    }
+
+    var newUser = {
+      id: 'USR-' + String(state.users.length + 1).padStart(2, '0') + '-' + Date.now().toString(36).slice(-3).toUpperCase(),
+      username: username,
+      passwordHash: global.QAData.sha256Hex(password),
+      name: name,
+      role: role,
+      department: department,
+      active: true,
+      lastLogin: null
+    };
+    state.users.push(newUser);
+    appendAudit(actor, 'CREATE_USER', newUser.id, 'เพิ่มผู้ใช้งานใหม่ ' + newUser.username + ' (' + newUser.role + ')');
+    saveState();
+    return clone(newUser);
+  }
+
+  function updateUser(userId, patch) {
+    var actor = requireAdmin();
+    var target = null;
+    for (var i = 0; i < state.users.length; i++) {
+      if (state.users[i].id === userId) {
+        target = state.users[i];
+        break;
+      }
+    }
+    if (!target) throw new Error('ไม่พบผู้ใช้งาน');
+
+    if (target.id === actor.id) {
+      if (patch.active === false) {
+        throw new Error('ไม่สามารถระงับบัญชีตัวเองที่กำลังใช้งานอยู่ได้');
+      }
+      if (patch.role && patch.role !== 'Admin') {
+        throw new Error('ไม่สามารถลดสิทธิ์ตัวเองจาก Admin ได้');
+      }
+    }
+
+    var changes = [];
+    if (patch.role && (patch.role === 'Admin' || patch.role === 'Staff' || patch.role === 'Viewer') && patch.role !== target.role) {
+      changes.push('สิทธิ์: ' + target.role + ' → ' + patch.role);
+      target.role = patch.role;
+    }
+    if (typeof patch.active === 'boolean' && patch.active !== target.active) {
+      changes.push('สถานะบัญชี: ' + (patch.active ? 'เปิดใช้งาน' : 'ระงับใช้งาน'));
+      target.active = patch.active;
+    }
+    if (patch.newPassword && String(patch.newPassword).length >= 4) {
+      target.passwordHash = global.QAData.sha256Hex(String(patch.newPassword));
+      changes.push('รีเซ็ตรหัสผ่านใหม่');
+    }
+
+    if (changes.length > 0) {
+      appendAudit(actor, 'UPDATE_USER', target.id, 'อัปเดตบัญชี ' + target.username + ': ' + changes.join(', '));
+      saveState();
+    }
+    return clone(target);
+  }
+
+  function getAuditLogs(targetId) {
+    requireAuth();
+    var list = targetId
+      ? state.auditLogs.filter(function (l) { return l.targetId === targetId; })
+      : state.auditLogs;
+    return clone(list);
+  }
+
+  function getAnalytics(recordsOverride) {
+    var list = recordsOverride || state.records;
+    var total = list.length;
+    var counts = {
+      'Pass': 0,
+      'Fail': 0,
+      'In Progress': 0,
+      'Re-test': 0,
+      'Pending': 0
+    };
+    var toolLifeStats = {
+      achieved: 0,
+      notAchieved: 0,
+      testing: 0,
+      evaluatedTotal: 0,
+      achievementRate: 0,
+      avgVsTargetPct: 0
+    };
+    var costStats = {
+      avgCostDownPct: 0,
+      avgTimeDownPct: 0,
+      totalMonthlySavings: 0,
+      totalMonthlyTimeSavedMin: 0
+    };
+    var categoryMap = {};
+    var defectMap = {};
+    var dateMap = {};
+    var scoreSum = 0;
+    var scoredCount = 0;
+    var pctSum = 0;
+    var pctCount = 0;
+    var costDownSum = 0;
+    var costDownCount = 0;
+    var timeDownSum = 0;
+    var timeDownCount = 0;
+    var comparisons = [];
+
+    list.forEach(function (r) {
+      if (Object.prototype.hasOwnProperty.call(counts, r.status)) {
+        counts[r.status]++;
+      }
+      if (r.status === 'Pass' || r.status === 'Fail' || r.status === 'Re-test' || r.score > 0) {
+        scoreSum += Number(r.score || 0);
+        scoredCount++;
+      }
+
+      var tl = getToolLifeAssessment(r);
+      var ct = getCostTimeAssessment(r);
+
+      if (tl.state === 'achieved') {
+        toolLifeStats.achieved++;
+        toolLifeStats.evaluatedTotal++;
+        pctSum += tl.pct;
+        pctCount++;
+        if (ct.hasPriceData) {
+          costDownSum += ct.costDownPct;
+          costDownCount++;
+          costStats.totalMonthlySavings += ct.moneySavedPerMonth;
+        }
+        if (ct.hasTimeData) {
+          timeDownSum += ct.timeDownPct;
+          timeDownCount++;
+          costStats.totalMonthlyTimeSavedMin += ct.timeSavedPerMonthMin;
+        }
+      } else if (tl.state === 'not_achieved') {
+        toolLifeStats.notAchieved++;
+        toolLifeStats.evaluatedTotal++;
+        pctSum += tl.pct;
+        pctCount++;
+      } else if (tl.state === 'testing') {
+        toolLifeStats.testing++;
+      }
+
+      if (Number(r.customerToolLife || 0) > 0) {
+        comparisons.push({
+          id: r.id,
+          customer: r.customer,
+          productName: r.productName,
+          baseline: Number(r.customerToolLife),
+          achieved: Number(r.achievedToolLife || 0),
+          unit: r.toolLifeUnit || 'holes',
+          assessment: tl,
+          costTime: ct
+        });
+      }
+
+      if (!categoryMap[r.category]) {
+        categoryMap[r.category] = { category: r.category, Pass: 0, Fail: 0, other: 0, total: 0 };
+      }
+      categoryMap[r.category].total++;
+      if (r.status === 'Pass') categoryMap[r.category].Pass++;
+      else if (r.status === 'Fail') categoryMap[r.category].Fail++;
+      else categoryMap[r.category].other++;
+
+      if (r.defectReason && String(r.defectReason).trim()) {
+        var key = String(r.defectReason).trim();
+        defectMap[key] = (defectMap[key] || 0) + 1;
+      }
+
+      var day = r.testedAt || 'Unknown';
+      if (!dateMap[day]) {
+        dateMap[day] = { date: day, Pass: 0, Fail: 0, other: 0, total: 0 };
+      }
+      dateMap[day].total++;
+      if (r.status === 'Pass') dateMap[day].Pass++;
+      else if (r.status === 'Fail') dateMap[day].Fail++;
+      else dateMap[day].other++;
+    });
+
+    var completed = counts['Pass'] + counts['Fail'];
+    var passRate = completed > 0 ? Math.round((counts['Pass'] / completed) * 100) : 0;
+    var avgScore = scoredCount > 0 ? Math.round(scoreSum / scoredCount) : 0;
+
+    toolLifeStats.achievementRate = toolLifeStats.evaluatedTotal > 0
+      ? Math.round((toolLifeStats.achieved / toolLifeStats.evaluatedTotal) * 100)
+      : 0;
+    toolLifeStats.avgVsTargetPct = pctCount > 0 ? Math.round(pctSum / pctCount) : 0;
+
+    costStats.avgCostDownPct = costDownCount > 0 ? Math.round((costDownSum / costDownCount) * 10) / 10 : 0;
+    costStats.avgTimeDownPct = timeDownCount > 0 ? Math.round((timeDownSum / timeDownCount) * 10) / 10 : 0;
+    costStats.totalMonthlyTimeSavedMin = Math.round(costStats.totalMonthlyTimeSavedMin * 10) / 10;
+
+    var categories = Object.keys(categoryMap).map(function (k) { return categoryMap[k]; })
+      .sort(function (a, b) { return b.total - a.total; });
+
+    var defects = Object.keys(defectMap).map(function (k) {
+      return { reason: k, count: defectMap[k] };
+    }).sort(function (a, b) { return b.count - a.count; });
+
+    var timeline = Object.keys(dateMap).sort().slice(-7).map(function (k) {
+      return dateMap[k];
+    });
+
+    return {
+      total: total,
+      counts: counts,
+      completed: completed,
+      passRate: passRate,
+      avgScore: avgScore,
+      toolLife: toolLifeStats,
+      costStats: costStats,
+      comparisons: comparisons.slice(0, 6),
+      categories: categories,
+      defects: defects,
+      timeline: timeline
+    };
+  }
+
+  function escapeCsvCell(val) {
+    var s = String(val === null || val === undefined ? '' : val);
+    if (/[",\n\r]/.test(s)) {
+      return '"' + s.replace(/"/g, '""') + '"';
+    }
+    return s;
+  }
+
+  function exportCsv() {
+    var actor = requireAuth();
+    var headers = [
+      'ID', 'Customer', 'Product / Tool', 'SKU / Batch', 'Category', 'Test Type',
+      'Workpiece Material', 'Cutting Condition',
+      'Customer Tool Life', 'Achieved Tool Life', 'Unit', 'Tool Life Status', 'Achievement %',
+      'Customer Price (THB)', 'Our Price (THB)', 'Cost/Unit Old', 'Cost/Unit New', 'Cost Down %', 'Monthly Savings (THB)',
+      'Time Down %', 'Monthly Time Saved (min)',
+      'QA Status', 'Priority', 'Score', 'Defect / Wear', 'Tester', 'Tested Date', 'Images Count'
+    ];
+    var rows = [headers.join(',')];
+    state.records.forEach(function (r) {
+      var tl = getToolLifeAssessment(r);
+      var ct = getCostTimeAssessment(r);
+      var tlLabel = tl.state === 'achieved' ? 'Achieved' : (tl.state === 'not_achieved' ? 'Not Achieved' : tl.label);
+      rows.push([
+        r.id, r.customer, r.productName, r.sku, r.category, r.testType,
+        r.workpieceMaterial, r.cuttingCondition,
+        r.customerToolLife, r.achievedToolLife, r.toolLifeUnit, tlLabel, tl.pct + '%',
+        r.customerToolPrice || 0, r.ourToolPrice || 0,
+        ct.hasPriceData ? ct.custCostPerUnit.toFixed(2) : '',
+        ct.hasPriceData ? ct.ourCostPerUnit.toFixed(2) : '',
+        ct.hasPriceData ? ct.costDownPct + '%' : '',
+        ct.moneySavedPerMonth || 0,
+        ct.hasTimeData ? ct.timeDownPct + '%' : '',
+        ct.timeSavedPerMonthMin || 0,
+        r.status, r.priority, r.score, r.defectReason, r.tester, r.testedAt, (r.images || []).length
+      ].map(escapeCsvCell).join(','));
+    });
+    appendAudit(actor, 'EXPORT_CSV', 'ALL', 'ส่งออกรายงานผลทดสอบ Cutting Tool & Cost Down CSV (' + state.records.length + ' รายการ)');
+    saveState();
+    return '\uFEFF' + rows.join('\n');
+  }
+
+  function exportJson() {
+    var actor = requireAuth();
+    appendAudit(actor, 'EXPORT_JSON', 'BACKUP', 'ส่งออกไฟล์สำรองข้อมูลระบบ JSON');
+    saveState();
+    return JSON.stringify(state, null, 2);
+  }
+
+  /* ---------- Customer Visits & Calendar Database ---------- */
+  function nextVisitId() {
+    var year = new Date().getFullYear();
+    var maxNum = 0;
+    (state.visits || []).forEach(function (v) {
+      var m = String(v.id).match(/(\d+)$/);
+      if (m) {
+        var n = parseInt(m[1], 10);
+        if (n > maxNum) maxNum = n;
+      }
+    });
+    var next = String(maxNum + 1);
+    while (next.length < 3) next = '0' + next;
+    return 'VST-' + year + '-' + next;
+  }
+
+  function getVisits() {
+    requireAuth();
+    return clone(state.visits || []);
+  }
+
+  function getVisitById(id) {
+    requireAuth();
+    var list = state.visits || [];
+    for (var i = 0; i < list.length; i++) {
+      if (list[i].id === id) return clone(list[i]);
+    }
+    return null;
+  }
+
+  function createVisit(payload) {
+    var actor = requireEditor();
+    var company = String(payload.customerCompany || '').trim();
+    var contactName = String(payload.contactName || '').trim();
+    var visitDate = String(payload.visitDate || '').trim();
+    if (!company || !contactName || !visitDate) {
+      throw new Error('กรุณาระบุชื่อบริษัทลูกค้า ชื่อผู้ติดต่อ และวันที่นัดหมาย');
+    }
+    if (!Array.isArray(state.visits)) state.visits = [];
+    var visit = {
+      id: nextVisitId(),
+      visitDate: visitDate,
+      visitTime: String(payload.visitTime || '09:00').trim(),
+      customerCompany: company,
+      contactName: contactName,
+      contactPosition: String(payload.contactPosition || '').trim(),
+      contactPhone: String(payload.contactPhone || '').trim(),
+      customerBusiness: String(payload.customerBusiness || '').trim(),
+      interestedIn: String(payload.interestedIn || '').trim(),
+      status: global.QAData.VISIT_STATUS_META[payload.status] ? payload.status : 'Scheduled',
+      assignedTo: String(payload.assignedTo || actor.name).trim(),
+      linkedTrialId: String(payload.linkedTrialId || '').trim(),
+      visitNotes: String(payload.visitNotes || '').trim(),
+      updatedAt: nowIso()
+    };
+    state.visits.unshift(visit);
+    appendAudit(
+      actor,
+      'CREATE_VISIT',
+      visit.id,
+      'ลงนัดหมายลูกค้า ' + visit.customerCompany + ' (' + visit.contactName + ' - ' + (visit.contactPosition || '-') + ') วันที่ ' + visit.visitDate + ' ' + visit.visitTime
+    );
+    saveState();
+    return clone(visit);
+  }
+
+  function updateVisit(id, patch) {
+    var actor = requireEditor();
+    var list = state.visits || [];
+    var target = null;
+    for (var i = 0; i < list.length; i++) {
+      if (list[i].id === id) {
+        target = list[i];
+        break;
+      }
+    }
+    if (!target) throw new Error('ไม่พบข้อมูลนัดหมายลูกค้า');
+
+    if (patch.customerCompany !== undefined) {
+      var nextCo = String(patch.customerCompany).trim();
+      if (!nextCo) throw new Error('ชื่อบริษัทลูกค้าห้ามว่าง');
+      target.customerCompany = nextCo;
+    }
+    if (patch.contactName !== undefined) {
+      var nextContact = String(patch.contactName).trim();
+      if (!nextContact) throw new Error('ชื่อผู้ติดต่อห้ามว่าง');
+      target.contactName = nextContact;
+    }
+    if (patch.visitDate) target.visitDate = String(patch.visitDate).trim();
+    if (patch.visitTime !== undefined) target.visitTime = String(patch.visitTime || '09:00').trim();
+    if (patch.contactPosition !== undefined) target.contactPosition = String(patch.contactPosition).trim();
+    if (patch.contactPhone !== undefined) target.contactPhone = String(patch.contactPhone).trim();
+    if (patch.customerBusiness !== undefined) target.customerBusiness = String(patch.customerBusiness).trim();
+    if (patch.interestedIn !== undefined) target.interestedIn = String(patch.interestedIn).trim();
+    if (patch.status && global.QAData.VISIT_STATUS_META[patch.status]) target.status = patch.status;
+    if (patch.assignedTo !== undefined) target.assignedTo = String(patch.assignedTo).trim() || target.assignedTo;
+    if (patch.linkedTrialId !== undefined) target.linkedTrialId = String(patch.linkedTrialId).trim();
+    if (patch.visitNotes !== undefined) target.visitNotes = String(patch.visitNotes).trim();
+    target.updatedAt = nowIso();
+
+    appendAudit(
+      actor,
+      'UPDATE_VISIT',
+      target.id,
+      'อัปเดตข้อมูลเข้าพบลูกค้า ' + target.customerCompany + ' (' + target.visitDate + ' ' + target.visitTime + ' · ' + target.status + ')'
+    );
+    saveState();
+    return clone(target);
+  }
+
+  function deleteVisit(id) {
+    var actor = requireAdmin();
+    var list = state.visits || [];
+    for (var i = 0; i < list.length; i++) {
+      if (list[i].id === id) {
+        var removed = list.splice(i, 1)[0];
+        appendAudit(actor, 'DELETE_VISIT', removed.id, 'ลบนัดหมาย ' + removed.id + ' (' + removed.customerCompany + ')');
+        saveState();
+        return true;
+      }
+    }
+    throw new Error('ไม่พบนัดหมายที่ต้องการลบ');
+  }
+
+  function exportVisitsCsv() {
+    var actor = requireAuth();
+    var list = state.visits || [];
+    var headers = [
+      'Visit ID', 'Visit Date', 'Visit Time', 'Customer Company',
+      'Contact Name', 'Position / Title', 'Phone / Contact',
+      'What Customer Does (Business)', 'Interested In', 'Status',
+      'Assigned To', 'Linked QA Trial', 'Visit Notes'
+    ];
+    var rows = [headers.join(',')];
+    list.forEach(function (v) {
+      rows.push([
+        v.id, v.visitDate, v.visitTime, v.customerCompany,
+        v.contactName, v.contactPosition, v.contactPhone,
+        v.customerBusiness, v.interestedIn, v.status,
+        v.assignedTo, v.linkedTrialId, v.visitNotes
+      ].map(escapeCsvCell).join(','));
+    });
+    appendAudit(actor, 'EXPORT_VISITS_CSV', 'VISITS', 'ส่งออกฐานข้อมูลการเข้าพบลูกค้า CSV (' + list.length + ' รายการ)');
+    saveState();
+    return '\uFEFF' + rows.join('\n');
+  }
+
+  function importJson(jsonText) {
+    var actor = requireAdmin();
+    var parsed = JSON.parse(jsonText);
+    if (!parsed || !Array.isArray(parsed.records) || !Array.isArray(parsed.users)) {
+      throw new Error('โครงสร้างไฟล์ JSON ไม่ถูกต้อง');
+    }
+    state = parsed;
+    if (!Array.isArray(state.auditLogs)) state.auditLogs = [];
+    if (!Array.isArray(state.visits)) state.visits = [];
+    appendAudit(actor, 'IMPORT_JSON', 'BACKUP', 'นำเข้าข้อมูลระบบจากไฟล์ JSON (' + state.records.length + ' รายการ)');
+    saveState();
+    return true;
+  }
+
+  function resetDemoData() {
+    var actor = requireAdmin();
+    state = global.QAData.createSeedState();
+    appendAudit(actor, 'RESET_DATA', 'SYSTEM', 'รีเซ็ตข้อมูลระบบกลับเป็นค่าเริ่มต้น');
+    saveState();
+    return true;
+  }
+
+  global.QAStore = {
+    login: login,
+    logout: logout,
+    getCurrentUser: getCurrentUser,
+    getRecords: getRecords,
+    getRecordById: getRecordById,
+    getCustomers: getCustomers,
+    getToolLifeAssessment: getToolLifeAssessment,
+    getCostTimeAssessment: getCostTimeAssessment,
+    createRecord: createRecord,
+    updateRecord: updateRecord,
+    updateCostTime: updateCostTime,
+    updateStatus: updateStatus,
+    toggleChecklistItem: toggleChecklistItem,
+    addNote: addNote,
+    addImage: addImage,
+    removeImage: removeImage,
+    deleteRecord: deleteRecord,
+    getVisits: getVisits,
+    getVisitById: getVisitById,
+    createVisit: createVisit,
+    updateVisit: updateVisit,
+    deleteVisit: deleteVisit,
+    exportVisitsCsv: exportVisitsCsv,
+    getUsers: getUsers,
+    createUser: createUser,
+    updateUser: updateUser,
+    getAuditLogs: getAuditLogs,
+    getAnalytics: getAnalytics,
+    exportCsv: exportCsv,
+    exportJson: exportJson,
+    importJson: importJson,
+    resetDemoData: resetDemoData
+  };
+})(typeof window !== 'undefined' ? window : globalThis);

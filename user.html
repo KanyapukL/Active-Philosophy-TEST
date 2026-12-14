@@ -1,0 +1,593 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Active Philosophy (Thailand) Co., Ltd. — User Portal</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body data-portal="user">
+  <!-- ==================== USER PORTAL LOGIN ==================== -->
+  <section id="login-screen" class="login-screen">
+    <div class="login-card">
+      <div class="login-top-bar">
+        <span class="company-pill" data-i18n="companyName">Active Philosophy (Thailand) Co., Ltd.</span>
+        <div class="lang-switch">
+          <button type="button" class="lang-btn" data-set-lang="th">TH</button>
+          <button type="button" class="lang-btn" data-set-lang="en">EN</button>
+        </div>
+      </div>
+
+      <div class="login-brand">
+        <div class="brand-logo">AP</div>
+        <div>
+          <h1 data-i18n="userPortalTitle">พอร์ทัลผู้ใช้งาน (User Portal)</h1>
+          <p data-i18n="userPortalSub">ดูสรุปผลการทดสอบ Drill, Tool Life, Cost Down และดาวน์โหลดรายงาน</p>
+        </div>
+      </div>
+
+      <div id="login-error" class="form-error hidden"></div>
+
+      <form id="login-form">
+        <div class="form-group">
+          <label for="login-username" data-i18n="username">ชื่อผู้ใช้ (Username)</label>
+          <input id="login-username" class="form-control" type="text" data-i18n-ph="usernamePh" placeholder="เช่น viewer หรือ staff" autocomplete="username" required />
+        </div>
+        <div class="form-group">
+          <label for="login-password" data-i18n="password">รหัสผ่าน (Password)</label>
+          <input id="login-password" class="form-control" type="password" data-i18n-ph="passwordPh" placeholder="กรอกรหัสผ่าน" autocomplete="current-password" required />
+        </div>
+        <button type="submit" class="btn btn-primary" style="width:100%; padding: 10px 14px;" data-i18n="signIn">เข้าสู่ระบบ</button>
+      </form>
+
+      <div class="demo-accounts">
+        <div class="demo-accounts-title" data-i18n="demoTitle">บัญชีสำหรับผู้ใช้งาน (คลิกเพื่อเข้าใช้งาน):</div>
+        <div class="demo-account-list">
+          <button type="button" class="demo-btn" data-demo-user="viewer" data-demo-pass="viewer123">
+            <strong data-i18n="demoViewerTitle">User (ผู้ใช้งานทั่วไป)</strong>
+            <span data-i18n="demoViewerSub">viewer / viewer123 · ดูผลและ Export เท่านั้น</span>
+          </button>
+          <button type="button" class="demo-btn" data-demo-user="staff" data-demo-pass="staff123">
+            <strong data-i18n="demoStaffTitle">Staff (ทีมทดสอบ)</strong>
+            <span data-i18n="demoStaffSub">staff / staff123 · บันทึก/อัปเดตผล</span>
+          </button>
+        </div>
+      </div>
+
+      <div class="portal-switch-link">
+        <a href="index.html" data-i18n="openAdminPortal">ไปหน้าผู้ดูแล / วิศวกร (Admin Portal) →</a>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== USER PORTAL APP SHELL ==================== -->
+  <div id="app-shell" class="app-shell hidden">
+    <aside id="sidebar" class="sidebar">
+      <div class="sidebar-header">
+        <div class="sidebar-brand-row">
+          <div class="brand-logo">AP</div>
+          <div>
+            <div class="sidebar-title">QA Pulse</div>
+            <div class="sidebar-subtitle" data-i18n="userPortalBadge">โหมดผู้ใช้งาน (View &amp; Track)</div>
+          </div>
+        </div>
+        <div class="company-banner" data-i18n="companyName">Active Philosophy (Thailand) Co., Ltd.</div>
+      </div>
+
+      <nav class="sidebar-nav">
+        <button type="button" class="nav-item active" data-view="dashboard">
+          <span data-i18n="navDashboard">ภาพรวม Dashboard</span>
+        </button>
+        <button type="button" class="nav-item" data-view="records">
+          <span data-i18n="navRecords">รายการทดสอบ Drill / Tool</span>
+          <span id="nav-records-count" class="nav-badge">0</span>
+        </button>
+        <button type="button" class="nav-item" data-view="calendar">
+          <span data-i18n="navCalendar">ปฏิทิน &amp; นัดหมายลูกค้า</span>
+          <span id="nav-visits-count" class="nav-badge">0</span>
+        </button>
+      </nav>
+
+      <div class="sidebar-footer">
+        <div class="offline-chip" title="Standalone Mode">
+          <span>●</span>
+          <span data-i18n="offlineNote">บันทึกข้อมูลในเครื่อง (พร้อมใช้งานแม้ไม่ต่ออินเทอร์เน็ต)</span>
+        </div>
+        <div class="user-card">
+          <div id="sidebar-avatar" class="user-avatar">U</div>
+          <div class="user-meta">
+            <div id="sidebar-user-name" class="user-name">-</div>
+            <div id="sidebar-user-role" class="user-role-text">-</div>
+          </div>
+        </div>
+        <button type="button" id="logout-btn" class="btn btn-secondary btn-sm" style="width:100%;" data-i18n="logout">ออกจากระบบ</button>
+      </div>
+    </aside>
+
+    <div class="main-area">
+      <header class="topbar">
+        <div class="topbar-left">
+          <button type="button" id="mobile-menu-btn" class="btn btn-secondary btn-sm mobile-menu-btn" data-i18n="menu">เมนู</button>
+          <div>
+            <h2 id="page-title" class="page-title">ภาพรวมผลการทดสอบ Cutting Tools</h2>
+            <p id="page-subtitle" class="page-subtitle">ดูสรุปผลการทดสอบ Drill, Tool Life และ Cost Down</p>
+          </div>
+        </div>
+
+        <div class="topbar-actions">
+          <div class="lang-switch">
+            <button type="button" class="lang-btn" data-set-lang="th">TH</button>
+            <button type="button" class="lang-btn" data-set-lang="en">EN</button>
+          </div>
+          <button type="button" id="export-csv-btn" class="btn btn-secondary btn-sm" data-i18n="exportCsv">Export CSV</button>
+          <button type="button" id="new-record-btn" class="btn btn-primary btn-sm hidden" data-i18n="newRecord">+ บันทึกผลทดสอบ</button>
+        </div>
+      </header>
+
+      <main class="content">
+        <!-- VIEW: DASHBOARD -->
+        <section id="view-dashboard" class="view-section">
+          <div id="kpi-grid" class="kpi-grid"></div>
+
+          <div class="charts-grid">
+            <div class="card">
+              <div class="card-header">
+                <div>
+                  <h3 class="card-title" data-i18n="chartDonutTitle">สัดส่วนสถานะการทดสอบ</h3>
+                  <div class="card-subtitle" data-i18n="chartDonutSub">คลิกที่สถานะเพื่อกรองรายการที่เกี่ยวข้อง</div>
+                </div>
+              </div>
+              <div class="card-body" id="chart-donut"></div>
+            </div>
+
+            <div class="card">
+              <div class="card-header">
+                <div>
+                  <h3 class="card-title" data-i18n="chartToolLifeTitle">เปรียบเทียบ Tool Life เดิมลูกค้า vs ผลทดสอบของเรา</h3>
+                  <div class="card-subtitle" data-i18n="chartToolLifeSub">คลิกที่รายการเพื่อดูรายละเอียด รูปถ่ายคมตัด และ Cost Down</div>
+                </div>
+              </div>
+              <div class="card-body" id="chart-toollife"></div>
+            </div>
+          </div>
+
+          <div class="charts-grid-2">
+            <div class="card">
+              <div class="card-header">
+                <div>
+                  <h3 class="card-title" data-i18n="chartCatTitle">สรุปผลทดสอบแยกตามประเภท Cutting Tool</h3>
+                  <div class="card-subtitle" data-i18n="chartCatSub">Solid Carbide Drill, Indexable Drill, End Mill, Tap, Reamer</div>
+                </div>
+              </div>
+              <div class="card-body" id="chart-category"></div>
+            </div>
+
+            <div class="card">
+              <div class="card-header">
+                <div>
+                  <h3 class="card-title" data-i18n="chartDefectTitle">สาเหตุการสึกหรอ / ปัญหาที่พบบ่อย</h3>
+                  <div class="card-subtitle" data-i18n="chartDefectSub">เช่น Chipping, Flank Wear, Built-up Edge (BUE)</div>
+                </div>
+              </div>
+              <div class="card-body" id="chart-defects"></div>
+            </div>
+          </div>
+
+          <div class="card" style="margin-bottom:20px;">
+            <div class="card-header">
+              <div>
+                <h3 class="card-title" data-i18n="chartTrendTitle">แนวโน้มจำนวนการทดสอบรายวัน</h3>
+                <div class="card-subtitle" data-i18n="chartTrendSub">ข้อมูลย้อนหลัง 7 วันที่มีการทดสอบหน้างาน</div>
+              </div>
+            </div>
+            <div class="card-body" id="chart-timeline"></div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <h3 class="card-title" data-i18n="urgentTitle">รายการที่ต้องติดตาม (Not Achieved / Fail / Re-test / High)</h3>
+                <div class="card-subtitle" data-i18n="urgentSub">คลิกเปิดดูเพื่อตรวจสอบรูปถ่ายคมตัด Cutting Condition หรือ Cost Down</div>
+              </div>
+              <button type="button" id="go-all-records-btn" class="btn btn-secondary btn-sm" data-i18n="viewAll">ดูทั้งหมด →</button>
+            </div>
+            <div class="table-wrap" id="dashboard-priority-table"></div>
+          </div>
+        </section>
+
+        <!-- VIEW: QA RECORDS -->
+        <section id="view-records" class="view-section hidden">
+          <div class="card">
+            <div class="toolbar">
+              <div id="status-filter-pills" class="filter-pills"></div>
+              <div class="toolbar-controls">
+                <div class="search-input-wrap">
+                  <span class="search-icon">🔍</span>
+                  <input id="records-search" class="form-control" type="text" data-i18n-ph="searchPh" placeholder="ค้นหา ID, ลูกค้า, รุ่น Drill, วัสดุ, Condition..." />
+                </div>
+                <select id="records-customer-filter" class="form-control" style="width:auto; max-width:210px;"></select>
+                <select id="records-toollife-filter" class="form-control" style="width:auto;"></select>
+                <select id="records-category-filter" class="form-control" style="width:auto;"></select>
+                <select id="records-sort" class="form-control" style="width:auto;"></select>
+              </div>
+            </div>
+
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th data-i18n="colCode">รหัส</th>
+                    <th data-i18n="colCustomerTool">ลูกค้า &amp; สินค้า (Drill / Tool)</th>
+                    <th data-i18n="colConditionMat">Cutting Condition &amp; วัสดุ</th>
+                    <th data-i18n="colToolLife">Tool Life (เดิมลูกค้า vs ทำได้)</th>
+                    <th data-i18n="colCostTime">Cost / Time Down</th>
+                    <th data-i18n="colPhoto">รูป</th>
+                    <th data-i18n="colStatusDate">สถานะ &amp; วันที่ทดสอบ</th>
+                    <th data-i18n="colActions">จัดการ</th>
+                  </tr>
+                </thead>
+                <tbody id="records-tbody"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- VIEW: CALENDAR & CUSTOMER VISIT DATABASE -->
+        <section id="view-calendar" class="view-section hidden">
+          <div class="card" style="margin-bottom:20px;">
+            <div class="card-header calendar-header-bar">
+              <div class="calendar-nav">
+                <button type="button" id="cal-prev-btn" class="btn btn-secondary btn-sm">◀</button>
+                <div id="cal-month-label" class="calendar-month-title">-</div>
+                <button type="button" id="cal-next-btn" class="btn btn-secondary btn-sm">▶</button>
+                <button type="button" id="cal-today-btn" class="btn btn-soft btn-sm" data-i18n="calTodayBtn">เดือนนี้</button>
+              </div>
+              <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+                <button type="button" id="export-visits-csv-btn" class="btn btn-secondary btn-sm" data-i18n="calExportVisits">Export Visits CSV</button>
+                <button type="button" id="cal-new-visit-btn" class="btn btn-primary btn-sm hidden" data-i18n="calNewVisit">+ นัดหมายเข้าพบลูกค้า</button>
+              </div>
+            </div>
+            <div id="calendar-grid" class="calendar-grid"></div>
+          </div>
+
+          <div class="card">
+            <div class="toolbar">
+              <div>
+                <strong data-i18n="calDbTitle">ฐานข้อมูลการเข้าพบลูกค้า (Customer Visit Database)</strong>
+                <div class="card-subtitle" data-i18n="calDbSub">เก็บประวัติชื่อ-ตำแหน่งผู้ติดต่อ, ลักษณะธุรกิจ และสินค้าที่ลูกค้าสนใจ</div>
+              </div>
+              <div class="toolbar-controls">
+                <div class="search-input-wrap">
+                  <span class="search-icon">🔍</span>
+                  <input id="visits-search" class="form-control" type="text" data-i18n-ph="calSearchPh" placeholder="ค้นหาบริษัท, ชื่อผู้ติดต่อ, ตำแหน่ง, ธุรกิจ, สิ่งที่สนใจ..." />
+                </div>
+                <select id="visits-status-filter" class="form-control" style="width:auto;"></select>
+              </div>
+            </div>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>วัน-เวลานัด</th>
+                    <th>บริษัทลูกค้า &amp; ผู้ติดต่อ / ตำแหน่ง</th>
+                    <th>ลูกค้าทำอะไร (Business / งานผลิต)</th>
+                    <th>ลูกค้าสนใจอะไร (Interest)</th>
+                    <th>สถานะ &amp; ผู้รับผิดชอบ</th>
+                    <th>จัดการ</th>
+                  </tr>
+                </thead>
+                <tbody id="visits-tbody"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <!-- Hidden placeholders for shared app.js elements not used in user portal -->
+  <button type="button" id="nav-users-btn" class="hidden"></button>
+  <button type="button" id="export-json-btn" class="hidden"></button>
+  <label id="import-json-label" class="hidden"><input id="import-json-input" type="file" class="hidden" /></label>
+  <button type="button" id="reset-demo-btn" class="hidden"></button>
+  <button type="button" id="new-user-btn" class="hidden"></button>
+
+  <!-- ==================== RECORD CREATE / EDIT MODAL (STAFF ONLY) ==================== -->
+  <div id="record-modal" class="modal-backdrop hidden">
+    <div class="modal-panel" style="max-width:740px;">
+      <div class="modal-header">
+        <h3 id="record-modal-title">บันทึกผลทดสอบ Drill / Cutting Tool</h3>
+        <button type="button" class="btn btn-ghost btn-icon" data-close-modal="record-modal">✕</button>
+      </div>
+      <form id="record-form">
+        <div class="modal-body">
+          <input type="hidden" id="rec-id" />
+          <div class="form-row">
+            <div class="form-group">
+              <label for="rec-customer">ลูกค้า / บริษัท (Customer) *</label>
+              <input id="rec-customer" class="form-control" type="text" list="customer-datalist" required />
+              <datalist id="customer-datalist"></datalist>
+            </div>
+            <div class="form-group">
+              <label for="rec-date">วันที่ทดสอบ (Test Date) *</label>
+              <input id="rec-date" class="form-control" type="date" required />
+            </div>
+          </div>
+          <div class="form-row">
+            <div class="form-group">
+              <label for="rec-product">ชื่อสินค้า / รุ่น Drill *</label>
+              <input id="rec-product" class="form-control" type="text" required />
+            </div>
+            <div class="form-group">
+              <label for="rec-sku">รหัสสินค้า (SKU / Lot No.) *</label>
+              <input id="rec-sku" class="form-control" type="text" required />
+            </div>
+          </div>
+          <div class="form-row">
+            <div class="form-group">
+              <label for="rec-category">กลุ่มสินค้า (Category)</label>
+              <select id="rec-category" class="form-control"></select>
+            </div>
+            <div class="form-group">
+              <label for="rec-test-type">ประเภทการทดสอบ</label>
+              <select id="rec-test-type" class="form-control"></select>
+            </div>
+          </div>
+          <div class="form-row">
+            <div class="form-group">
+              <label for="rec-material">วัสดุชิ้นงาน (Workpiece Material)</label>
+              <input id="rec-material" class="form-control" type="text" />
+            </div>
+            <div class="form-group">
+              <label for="rec-tester">วิศวกรผู้ทดสอบ (Test Engineer)</label>
+              <input id="rec-tester" class="form-control" type="text" required />
+            </div>
+          </div>
+          <div class="form-group">
+            <label for="rec-cutting-condition">Cutting Condition *</label>
+            <textarea id="rec-cutting-condition" class="form-control" style="min-height:58px;" required></textarea>
+          </div>
+          <div class="form-row" style="grid-template-columns: 1fr 1fr 110px;">
+            <div class="form-group">
+              <label for="rec-cust-toollife">Tool Life เดิมของลูกค้า *</label>
+              <input id="rec-cust-toollife" class="form-control" type="number" min="0" step="any" required />
+            </div>
+            <div class="form-group">
+              <label for="rec-ach-toollife">Tool Life ที่เราทดสอบได้จริง *</label>
+              <input id="rec-ach-toollife" class="form-control" type="number" min="0" step="any" required />
+            </div>
+            <div class="form-group">
+              <label for="rec-tl-unit">หน่วย</label>
+              <select id="rec-tl-unit" class="form-control">
+                <option value="holes">holes</option>
+                <option value="min">min</option>
+                <option value="pcs">pcs</option>
+                <option value="meters">meters</option>
+              </select>
+            </div>
+          </div>
+          <div id="rec-tl-preview" class="tl-preview-box">
+            <span>สถานะเทียบ Tool Life ลูกค้า:</span>
+            <strong id="rec-tl-preview-badge">-</strong>
+          </div>
+          <div class="cost-box" style="margin-bottom:14px;">
+            <div style="font-weight:700;font-size:13px;color:#0369a1;margin-bottom:10px;">💰 ข้อมูลราคาและเวลา</div>
+            <div class="form-row" style="grid-template-columns: repeat(3, minmax(0, 1fr));">
+              <div class="form-group"><label for="rec-cust-price">ราคาเดิมลูกค้า</label><input id="rec-cust-price" class="form-control" type="number" min="0" step="any" /></div>
+              <div class="form-group"><label for="rec-our-price">ราคาของเรา</label><input id="rec-our-price" class="form-control" type="number" min="0" step="any" /></div>
+              <div class="form-group"><label for="rec-monthly-vol">ปริมาณ/เดือน</label><input id="rec-monthly-vol" class="form-control" type="number" min="0" step="any" /></div>
+            </div>
+            <div class="form-row">
+              <div class="form-group"><label for="rec-cust-cycle">Cycle Time เดิม (วิ)</label><input id="rec-cust-cycle" class="form-control" type="number" min="0" step="any" /></div>
+              <div class="form-group"><label for="rec-our-cycle">Cycle Time ใหม่ (วิ)</label><input id="rec-our-cycle" class="form-control" type="number" min="0" step="any" /></div>
+            </div>
+            <div id="rec-cost-preview" style="font-size:12.5px;"></div>
+          </div>
+          <div class="form-row">
+            <div class="form-group">
+              <label for="rec-status">สถานะ</label>
+              <select id="rec-status" class="form-control">
+                <option value="Pending">Pending</option>
+                <option value="In Progress">In Progress</option>
+                <option value="Pass">Pass</option>
+                <option value="Fail">Fail</option>
+                <option value="Re-test">Re-test</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label for="rec-priority">ความสำคัญ</label>
+              <select id="rec-priority" class="form-control">
+                <option value="High">High</option>
+                <option value="Medium">Medium</option>
+                <option value="Low">Low</option>
+              </select>
+            </div>
+          </div>
+          <div class="form-row">
+            <div class="form-group"><label for="rec-score">คะแนน (0-100)</label><input id="rec-score" class="form-control" type="number" min="0" max="100" value="80" /></div>
+            <div class="form-group"><label for="rec-defect">อาการสึกหรอ</label><input id="rec-defect" class="form-control" type="text" /></div>
+          </div>
+          <div class="form-group">
+            <label class="upload-dropzone" for="rec-images-input">
+              <div style="font-weight:600;color:#0284c7;">📷 คลิกเพื่อเลือกรูปภาพ</div>
+              <input id="rec-images-input" type="file" accept="image/*" multiple class="hidden" />
+            </label>
+            <div id="rec-photos-preview" class="photo-grid"></div>
+          </div>
+          <div class="form-group">
+            <label for="rec-checklist-text">หัวข้อตรวจเช็ก</label>
+            <textarea id="rec-checklist-text" class="form-control" style="min-height:64px;"></textarea>
+          </div>
+          <div id="rec-initial-note-group" class="form-group">
+            <label for="rec-initial-note">หมายเหตุเริ่มต้น</label>
+            <input id="rec-initial-note" class="form-control" type="text" />
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" data-close-modal="record-modal" data-i18n="cancelBtn">ยกเลิก</button>
+          <button type="submit" class="btn btn-primary" data-i18n="saveBtn">บันทึกข้อมูล</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ==================== COST & TIME DOWN MODAL ==================== -->
+  <div id="cost-modal" class="modal-backdrop hidden">
+    <div class="modal-panel" style="max-width:560px;">
+      <div class="modal-header">
+        <h3 data-i18n="costModalTitle">ใส่ราคา &amp; คำนวณ Cost / Time Down</h3>
+        <button type="button" class="btn btn-ghost btn-icon" data-close-modal="cost-modal">✕</button>
+      </div>
+      <form id="cost-form">
+        <div class="modal-body">
+          <input type="hidden" id="cost-rec-id" />
+          <div id="cost-rec-summary" style="font-weight:700;margin-bottom:12px;color:#0369a1;">-</div>
+          <div class="form-row">
+            <div class="form-group"><label for="cost-cust-price">ราคาเดิมลูกค้า (บาท/ชิ้น)</label><input id="cost-cust-price" class="form-control" type="number" min="0" step="any" /></div>
+            <div class="form-group"><label for="cost-our-price">ราคาของเรา (บาท/ชิ้น)</label><input id="cost-our-price" class="form-control" type="number" min="0" step="any" /></div>
+          </div>
+          <div class="form-row">
+            <div class="form-group"><label for="cost-cust-cycle">เวลาเดิมลูกค้า (วินาที)</label><input id="cost-cust-cycle" class="form-control" type="number" min="0" step="any" /></div>
+            <div class="form-group"><label for="cost-our-cycle">เวลาของเรา (วินาที)</label><input id="cost-our-cycle" class="form-control" type="number" min="0" step="any" /></div>
+          </div>
+          <div class="form-group"><label for="cost-monthly-vol">ปริมาณงานต่อเดือน</label><input id="cost-monthly-vol" class="form-control" type="number" min="0" step="any" /></div>
+          <div id="cost-live-result" class="cost-box"></div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" data-close-modal="cost-modal" data-i18n="cancelBtn">ยกเลิก</button>
+          <button type="submit" class="btn btn-primary" data-i18n="saveCostBtn">บันทึกข้อมูลราคาและเวลา</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ==================== CUSTOMER VISIT MODAL (STAFF ONLY) ==================== -->
+  <div id="visit-modal" class="modal-backdrop hidden">
+    <div class="modal-panel" style="max-width:680px;">
+      <div class="modal-header">
+        <h3 id="visit-modal-title">เพิ่มนัดหมาย &amp; ข้อมูลเข้าพบลูกค้า</h3>
+        <button type="button" class="btn btn-ghost btn-icon" data-close-modal="visit-modal">✕</button>
+      </div>
+      <form id="visit-form">
+        <div class="modal-body">
+          <input type="hidden" id="vst-id" />
+          <div class="form-row">
+            <div class="form-group">
+              <label for="vst-date">วันที่นัดหมาย *</label>
+              <input id="vst-date" class="form-control" type="date" required />
+            </div>
+            <div class="form-group">
+              <label for="vst-time">เวลานัด *</label>
+              <input id="vst-time" class="form-control" type="time" value="10:00" required />
+            </div>
+          </div>
+          <div class="form-row">
+            <div class="form-group">
+              <label for="vst-company">ชื่อบริษัทลูกค้า *</label>
+              <input id="vst-company" class="form-control" type="text" list="customer-datalist" required />
+            </div>
+            <div class="form-group">
+              <label for="vst-status">สถานะนัดหมาย</label>
+              <select id="vst-status" class="form-control">
+                <option value="Scheduled">Scheduled</option>
+                <option value="Completed">Completed</option>
+                <option value="Follow-up">Follow-up</option>
+                <option value="Cancelled">Cancelled</option>
+              </select>
+            </div>
+          </div>
+          <div class="form-row">
+            <div class="form-group">
+              <label for="vst-contact-name">ชื่อผู้ติดต่อ *</label>
+              <input id="vst-contact-name" class="form-control" type="text" required />
+            </div>
+            <div class="form-group">
+              <label for="vst-contact-pos">ชื่อตำแหน่ง</label>
+              <input id="vst-contact-pos" class="form-control" type="text" />
+            </div>
+          </div>
+          <div class="form-row">
+            <div class="form-group">
+              <label for="vst-contact-phone">เบอร์โทร / ช่องทางติดต่อ</label>
+              <input id="vst-contact-phone" class="form-control" type="text" />
+            </div>
+            <div class="form-group">
+              <label for="vst-assigned">ผู้รับผิดชอบ</label>
+              <input id="vst-assigned" class="form-control" type="text" />
+            </div>
+          </div>
+          <div class="form-group">
+            <label for="vst-business">ลูกค้าทำอะไร *</label>
+            <textarea id="vst-business" class="form-control" style="min-height:58px;" required></textarea>
+          </div>
+          <div class="form-group">
+            <label for="vst-interested">ลูกค้าสนใจอะไร *</label>
+            <textarea id="vst-interested" class="form-control" style="min-height:58px;" required></textarea>
+          </div>
+          <div class="form-row">
+            <div class="form-group">
+              <label for="vst-linked-trial">เชื่อมโยงกับผลทดสอบ QA</label>
+              <select id="vst-linked-trial" class="form-control"></select>
+            </div>
+            <div class="form-group">
+              <label for="vst-notes">หมายเหตุ</label>
+              <input id="vst-notes" class="form-control" type="text" />
+            </div>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" data-close-modal="visit-modal" data-i18n="cancelBtn">ยกเลิก</button>
+          <button type="submit" class="btn btn-primary" data-i18n="saveBtn">บันทึกข้อมูล</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ==================== CUSTOMER PRINT REPORT MODAL ==================== -->
+  <div id="report-modal" class="modal-backdrop hidden">
+    <div class="modal-panel" style="max-width:860px;">
+      <div class="modal-header">
+        <h3 id="report-modal-title">เอกสารสรุปผลการทดสอบสำหรับลูกค้า (Test Report)</h3>
+        <button type="button" class="btn btn-ghost btn-icon" data-close-modal="report-modal">✕</button>
+      </div>
+      <div class="modal-body" style="background:#f1f5f9;">
+        <div id="print-report-sheet" class="report-sheet"></div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" data-close-modal="report-modal" data-i18n="cancelBtn">ปิด</button>
+        <button type="button" id="trigger-print-btn" class="btn btn-primary">🖨 พิมพ์เอกสาร / บันทึกเป็น PDF</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== DETAIL DRAWER ==================== -->
+  <div id="detail-drawer" class="drawer-backdrop hidden">
+    <div class="drawer-panel">
+      <div class="modal-header">
+        <div>
+          <h3 id="drawer-title">รายละเอียดผลการทดสอบ</h3>
+          <div id="drawer-subtitle" class="mono" style="color:#627d98;margin-top:2px;">-</div>
+        </div>
+        <button type="button" class="btn btn-ghost btn-icon" id="close-drawer-btn">✕</button>
+      </div>
+      <div id="drawer-content" style="overflow-y:auto; flex:1;"></div>
+    </div>
+  </div>
+
+  <!-- ==================== IMAGE LIGHTBOX ==================== -->
+  <div id="lightbox-modal" class="lightbox-backdrop hidden">
+    <button type="button" id="close-lightbox-btn" class="btn btn-secondary btn-sm" style="position:absolute;top:18px;right:20px;" data-i18n="closePhotoBtn">✕ ปิดรูป</button>
+    <img id="lightbox-img" class="lightbox-img" src="" alt="Inspection Photo" />
+    <div id="lightbox-meta" class="lightbox-meta"></div>
+  </div>
+
+  <!-- ==================== TOAST CONTAINER ==================== -->
+  <div id="toast-container" class="toast-container"></div>
+
+  <script src="i18n.js"></script>
+  <script src="data.js"></script>
+  <script src="store.js"></script>
+  <script src="charts.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

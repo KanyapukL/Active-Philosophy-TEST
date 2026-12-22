@@ -588,52 +588,34 @@
 
           <div class="mtg-ja-box">
             <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:10px;">
-              <strong style="font-size:13px;" data-i18n="lblMtgTransBox">🌐 ฉบับแปล 3 ภาษา (TH / EN / JP)</strong>
+              <strong style="font-size:13px;" data-i18n="lblFocusedTransBox">🌐 ฉบับแปล (เฉพาะภาษาที่เลือก)</strong>
               <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
                 <span style="font-size:12px;font-weight:600;" data-i18n="lblTargetTranslate">เลือกภาษาที่ต้องการแปล:</span>
                 <select id="mtg-target-lang" class="form-control" style="width:auto;padding:4px 8px;font-size:12px;">
-                  <option value="en" data-i18n="optTargetEn">🇬🇧 English (อังกฤษ)</option>
+                  <option value="en" data-i18n="optTargetEn" selected>🇬🇧 English (อังกฤษ)</option>
                   <option value="th" data-i18n="optTargetTh">🇹🇭 Thai (ไทย)</option>
                   <option value="ja" data-i18n="optTargetJa">🇯🇵 Japanese (ญี่ปุ่น)</option>
-                  <option value="all" data-i18n="optTargetAll" selected>🌐 ทั้ง 3 ภาษา (TH / EN / JP)</option>
                 </select>
                 <button type="button" id="mtg-auto-translate-btn" class="btn btn-primary btn-sm" data-i18n="btnTranslateSelected">🌐 แปลเป็นภาษาที่เลือก</button>
               </div>
             </div>
-            <div class="mtg-dual-grid">
-              <div>
-                <div class="form-group" style="margin-bottom:8px;">
-                  <label for="mtg-topic-en" data-i18n="lblMtgTopicEn">หัวข้อประชุม (English Topic)</label>
-                  <input id="mtg-topic-en" class="form-control" type="text" placeholder="English Topic" />
-                </div>
-                <div class="form-group" style="margin-bottom:8px;">
-                  <label for="mtg-notes-en" data-i18n="lblMtgNotesEn">บันทึกการประชุม (English Notes)</label>
-                  <textarea id="mtg-notes-en" class="form-control" style="min-height:72px;" placeholder="English meeting notes..."></textarea>
-                </div>
-                <div class="form-group" style="margin-bottom:0;">
-                  <label for="mtg-action-en" data-i18n="lblMtgActionEn">แผนติดตามต่อ (English Next Action)</label>
-                  <input id="mtg-action-en" class="form-control" type="text" placeholder="Next action (EN)" />
-                </div>
-              </div>
-              <div>
-                <div class="form-group" style="margin-bottom:8px;">
-                  <label for="mtg-topic-ja" data-i18n="lblMtgTopicJa">หัวข้อประชุม (日本語 Topic)</label>
-                  <input id="mtg-topic-ja" class="form-control" type="text" placeholder="日本語タイトル" />
-                </div>
-                <div class="form-group" style="margin-bottom:8px;">
-                  <label for="mtg-notes-ja" data-i18n="lblMtgNotesJa">บันทึกการประชุม (日本語メモ)</label>
-                  <textarea id="mtg-notes-ja" class="form-control" style="min-height:72px;" placeholder="日本語メモ..."></textarea>
-                </div>
-                <div class="form-group" style="margin-bottom:0;">
-                  <label for="mtg-action-ja" data-i18n="lblMtgActionJa">แผนติดตามต่อ (次のアクション)</label>
-                  <input id="mtg-action-ja" class="form-control" type="text" placeholder="次のアクション (日本語)" />
-                </div>
-              </div>
+            <div class="form-group" style="margin-bottom:8px;">
+              <label id="mtg-trans-notes-label" for="mtg-trans-notes">Note (English)</label>
+              <textarea id="mtg-trans-notes" class="form-control" style="min-height:76px;" placeholder="ข้อความที่แปลแล้ว (หรือแก้ไขเพิ่มเติมได้)..."></textarea>
             </div>
-            <div class="form-group" style="margin-top:8px;margin-bottom:0;">
-              <label for="mtg-notes-th-alt">บันทึกการประชุม — ภาษาไทย (Thai Notes)</label>
-              <textarea id="mtg-notes-th-alt" class="form-control" style="min-height:56px;" placeholder="คำแปลภาษาไทย (กรณีต้นฉบับพิมพ์เป็น EN หรือ JP)..."></textarea>
+            <div class="form-group" style="margin-bottom:0;">
+              <label id="mtg-trans-action-label" for="mtg-trans-action">Next Action (English)</label>
+              <input id="mtg-trans-action" class="form-control" type="text" placeholder="Next Action..." />
             </div>
+            <div id="mtg-saved-langs-hint" style="font-size:11.5px;color:#525252;margin-top:6px;"></div>
+            <input type="hidden" id="mtg-topic-en" />
+            <input type="hidden" id="mtg-topic-ja" />
+            <textarea id="mtg-notes-th-alt" class="hidden"></textarea>
+            <textarea id="mtg-notes-en" class="hidden"></textarea>
+            <textarea id="mtg-notes-ja" class="hidden"></textarea>
+            <input type="hidden" id="mtg-action-th-alt" />
+            <input type="hidden" id="mtg-action-en" />
+            <input type="hidden" id="mtg-action-ja" />
           </div>
         </div>
         <div class="modal-footer">
@@ -696,45 +678,33 @@
           </div>
 
           <div class="mtg-ja-box">
-            <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:8px;">
-              <strong style="font-size:13px;" data-i18n="lblMtgTransBox">🌐 ฉบับแปล 3 ภาษา (TH / EN / JP)</strong>
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:10px;">
+              <strong style="font-size:13px;" data-i18n="lblFocusedTransBox">🌐 ฉบับแปล (เฉพาะภาษาที่เลือก)</strong>
               <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
                 <span style="font-size:12px;font-weight:600;" data-i18n="lblTargetTranslate">เลือกภาษาที่ต้องการแปล:</span>
                 <select id="fu-target-lang" class="form-control" style="width:auto;padding:4px 8px;font-size:12px;">
-                  <option value="en" data-i18n="optTargetEn">🇬🇧 English (อังกฤษ)</option>
+                  <option value="en" data-i18n="optTargetEn" selected>🇬🇧 English (อังกฤษ)</option>
                   <option value="th" data-i18n="optTargetTh">🇹🇭 Thai (ไทย)</option>
                   <option value="ja" data-i18n="optTargetJa">🇯🇵 Japanese (ญี่ปุ่น)</option>
-                  <option value="all" data-i18n="optTargetAll" selected>🌐 ทั้ง 3 ภาษา (TH / EN / JP)</option>
                 </select>
                 <button type="button" id="fu-auto-translate-btn" class="btn btn-primary btn-sm" data-i18n="btnTranslateSelected">🌐 แปลเป็นภาษาที่เลือก</button>
               </div>
             </div>
-            <div class="mtg-dual-grid">
-              <div>
-                <div class="form-group" style="margin-bottom:8px;">
-                  <label for="fu-notes-en" data-i18n="lblFuNotesEn">บันทึก — อังกฤษ (Notes EN)</label>
-                  <textarea id="fu-notes-en" class="form-control" style="min-height:66px;"></textarea>
-                </div>
-                <div class="form-group" style="margin-bottom:0;">
-                  <label for="fu-action-en" data-i18n="lblFuActionEn">Next Action (EN)</label>
-                  <input id="fu-action-en" class="form-control" type="text" />
-                </div>
-              </div>
-              <div>
-                <div class="form-group" style="margin-bottom:8px;">
-                  <label for="fu-notes-ja" data-i18n="lblFuNotesJa">บันทึก — ญี่ปุ่น (Notes JP)</label>
-                  <textarea id="fu-notes-ja" class="form-control" style="min-height:66px;"></textarea>
-                </div>
-                <div class="form-group" style="margin-bottom:0;">
-                  <label for="fu-action-ja" data-i18n="lblFuActionJa">次のアクション (JP)</label>
-                  <input id="fu-action-ja" class="form-control" type="text" />
-                </div>
-              </div>
+            <div class="form-group" style="margin-bottom:8px;">
+              <label id="fu-trans-notes-label" for="fu-trans-notes">Note (English)</label>
+              <textarea id="fu-trans-notes" class="form-control" style="min-height:72px;" placeholder="ข้อความที่แปลแล้ว (หรือแก้ไขเพิ่มเติมได้)..."></textarea>
             </div>
-            <div class="form-group" style="margin-top:8px;margin-bottom:0;">
-              <label for="fu-notes-th-alt">บันทึก — ภาษาไทย (Thai Notes)</label>
-              <textarea id="fu-notes-th-alt" class="form-control" style="min-height:54px;"></textarea>
+            <div class="form-group" style="margin-bottom:0;">
+              <label id="fu-trans-action-label" for="fu-trans-action">Next Action (English)</label>
+              <input id="fu-trans-action" class="form-control" type="text" placeholder="Next Action..." />
             </div>
+            <div id="fu-saved-langs-hint" style="font-size:11.5px;color:#525252;margin-top:6px;"></div>
+            <textarea id="fu-notes-th-alt" class="hidden"></textarea>
+            <textarea id="fu-notes-en" class="hidden"></textarea>
+            <textarea id="fu-notes-ja" class="hidden"></textarea>
+            <input type="hidden" id="fu-action-th-alt" />
+            <input type="hidden" id="fu-action-en" />
+            <input type="hidden" id="fu-action-ja" />
           </div>
         </div>
         <div class="modal-footer">

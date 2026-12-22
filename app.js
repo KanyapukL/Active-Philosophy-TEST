@@ -33,6 +33,8 @@
     meetingsStatusFilter: 'ALL',
     meetingsSearch: '',
     meetingsNoteLang: (window.QAI18n && window.QAI18n.getLang() === 'ja') ? 'ja' : 'th',
+    mtgActiveTargetLang: 'en',
+    fuActiveTargetLang: 'en',
     modalMeetingProducts: []
   };
 
@@ -1102,6 +1104,71 @@
       });
   }
 
+  function getTransBackingIds(prefix, lang) {
+    if (lang === 'th') {
+      return { notes: prefix + '-notes-th-alt', action: prefix + '-action-th-alt', label: '🇹🇭 ไทย (Thai)' };
+    }
+    if (lang === 'ja') {
+      return { notes: prefix + '-notes-ja', action: prefix + '-action-ja', label: '🇯🇵 日本語 (Japanese)' };
+    }
+    return { notes: prefix + '-notes-en', action: prefix + '-action-en', label: '🇬🇧 English (อังกฤษ)' };
+  }
+
+  function flushFocusedTranslationBox(prefix, lang) {
+    var curLang = lang || (prefix === 'mtg' ? ui.mtgActiveTargetLang : ui.fuActiveTargetLang) || 'en';
+    var ids = getTransBackingIds(prefix, curLang);
+    var vNotes = $(prefix + '-trans-notes');
+    var vAct = $(prefix + '-trans-action');
+    if (vNotes && $(ids.notes)) $(ids.notes).value = vNotes.value;
+    if (vAct && $(ids.action)) $(ids.action).value = vAct.value;
+  }
+
+  function updateSavedLangsHint(prefix) {
+    var hintEl = $(prefix + '-saved-langs-hint');
+    if (!hintEl) return;
+    var ready = [];
+    var thN = ($(prefix + '-notes-th-alt') && $(prefix + '-notes-th-alt').value.trim()) ||
+      (detectTextLang($(prefix + '-notes-th') ? $(prefix + '-notes-th').value : '') === 'th' && $(prefix + '-notes-th').value.trim());
+    var enN = ($(prefix + '-notes-en') && $(prefix + '-notes-en').value.trim()) ||
+      (detectTextLang($(prefix + '-notes-th') ? $(prefix + '-notes-th').value : '') === 'en' && $(prefix + '-notes-th').value.trim());
+    var jaN = ($(prefix + '-notes-ja') && $(prefix + '-notes-ja').value.trim()) ||
+      (detectTextLang($(prefix + '-notes-th') ? $(prefix + '-notes-th').value : '') === 'ja' && $(prefix + '-notes-th').value.trim());
+    if (thN) ready.push('✓ TH');
+    if (enN) ready.push('✓ EN');
+    if (jaN) ready.push('✓ JP');
+    hintEl.textContent = ready.length
+      ? ((isEn() ? 'Languages filled: ' : (isJa() ? '保存済みの言語: ' : 'ภาษาที่มีข้อมูล: ')) + ready.join(' · '))
+      : '';
+  }
+
+  function renderFocusedTranslationFields(prefix, lang) {
+    var target = lang || ($(prefix + '-target-lang') ? $(prefix + '-target-lang').value : 'en') || 'en';
+    if (prefix === 'mtg') ui.mtgActiveTargetLang = target;
+    else ui.fuActiveTargetLang = target;
+    if ($(prefix + '-target-lang')) $(prefix + '-target-lang').value = target;
+
+    var ids = getTransBackingIds(prefix, target);
+    var nLbl = $(prefix + '-trans-notes-label');
+    var aLbl = $(prefix + '-trans-action-label');
+    if (nLbl) nLbl.textContent = 'Note (' + ids.label + ')';
+    if (aLbl) aLbl.textContent = 'Next Action (' + ids.label + ')';
+    if ($(prefix + '-trans-notes') && $(ids.notes)) {
+      $(prefix + '-trans-notes').value = $(ids.notes).value || '';
+    }
+    if ($(prefix + '-trans-action') && $(ids.action)) {
+      $(prefix + '-trans-action').value = $(ids.action).value || '';
+    }
+    updateSavedLangsHint(prefix);
+  }
+
+  function chooseInitialTargetLang(primaryText, curLang) {
+    var src = primaryText && primaryText.trim() ? detectTextLang(primaryText) : 'th';
+    if (curLang && curLang !== src) return curLang;
+    if (src === 'th') return 'en';
+    if (src === 'en') return 'ja';
+    return 'th';
+  }
+
   function updateDetectedLangBadge(textareaId, badgeId) {
     var el = $(textareaId);
     var badge = $(badgeId);
@@ -1525,6 +1592,7 @@
       if ($('mtg-notes-en')) $('mtg-notes-en').value = m.notesEn || '';
       $('mtg-notes-ja').value = m.notesJa || '';
       $('mtg-action-th').value = m.nextActionTh || m.nextActionJa || m.nextActionEn || '';
+      if ($('mtg-action-th-alt')) $('mtg-action-th-alt').value = m.nextActionTh || '';
       if ($('mtg-action-en')) $('mtg-action-en').value = m.nextActionEn || '';
       $('mtg-action-ja').value = m.nextActionJa || '';
       if (trialSel) trialSel.value = m.linkedTrialId || '';
@@ -1542,13 +1610,23 @@
         $('mtg-company').value = ui.meetingsCustomerFilter;
       }
       $('mtg-owner').value = user ? user.name : '';
+      if ($('mtg-topic-en')) $('mtg-topic-en').value = '';
+      if ($('mtg-topic-ja')) $('mtg-topic-ja').value = '';
+      if ($('mtg-notes-th-alt')) $('mtg-notes-th-alt').value = '';
+      if ($('mtg-notes-en')) $('mtg-notes-en').value = '';
+      if ($('mtg-notes-ja')) $('mtg-notes-ja').value = '';
+      if ($('mtg-action-th-alt')) $('mtg-action-th-alt').value = '';
+      if ($('mtg-action-en')) $('mtg-action-en').value = '';
+      if ($('mtg-action-ja')) $('mtg-action-ja').value = '';
       ui.modalMeetingProducts = [];
       if ($('mtg-delete-btn')) $('mtg-delete-btn').classList.add('hidden');
       if ($('mtg-modal-send-trial-btn')) $('mtg-modal-send-trial-btn').classList.add('hidden');
     }
 
     $('mtg-notes-th').setAttribute('data-orig-val', $('mtg-notes-th').value.trim());
+    $('mtg-action-th').setAttribute('data-orig-val', $('mtg-action-th').value.trim());
     updateDetectedLangBadge('mtg-notes-th', 'mtg-detected-lang-badge');
+    renderFocusedTranslationFields('mtg', chooseInitialTargetLang($('mtg-notes-th').value, $('mtg-target-lang') ? $('mtg-target-lang').value : 'en'));
     renderModalMeetingProducts();
     modal.classList.remove('hidden');
   }
@@ -1570,7 +1648,14 @@
     $('fu-time').value = '10:00';
     $('fu-status').value = m.status || 'Open';
     $('fu-attendees').value = m.attendees || '';
+    if ($('fu-notes-th-alt')) $('fu-notes-th-alt').value = '';
+    if ($('fu-notes-en')) $('fu-notes-en').value = '';
+    if ($('fu-notes-ja')) $('fu-notes-ja').value = '';
+    if ($('fu-action-th-alt')) $('fu-action-th-alt').value = '';
+    if ($('fu-action-en')) $('fu-action-en').value = '';
+    if ($('fu-action-ja')) $('fu-action-ja').value = '';
     updateDetectedLangBadge('fu-notes-th', 'fu-detected-lang-badge');
+    renderFocusedTranslationFields('fu', 'en');
     modal.classList.remove('hidden');
   }
 
@@ -2859,17 +2944,39 @@
     if ($('mtg-notes-th')) {
       $('mtg-notes-th').addEventListener('input', function () {
         updateDetectedLangBadge('mtg-notes-th', 'mtg-detected-lang-badge');
+        updateSavedLangsHint('mtg');
       });
     }
     if ($('fu-notes-th')) {
       $('fu-notes-th').addEventListener('input', function () {
         updateDetectedLangBadge('fu-notes-th', 'fu-detected-lang-badge');
+        updateSavedLangsHint('fu');
       });
     }
+    ['mtg', 'fu'].forEach(function (prefix) {
+      var sel = $(prefix + '-target-lang');
+      if (sel) {
+        sel.addEventListener('change', function () {
+          flushFocusedTranslationBox(prefix);
+          renderFocusedTranslationFields(prefix, sel.value);
+        });
+      }
+      [prefix + '-trans-notes', prefix + '-trans-action'].forEach(function (fid) {
+        var el = $(fid);
+        if (el) {
+          el.addEventListener('input', function () {
+            flushFocusedTranslationBox(prefix);
+            updateSavedLangsHint(prefix);
+          });
+        }
+      });
+    });
     if ($('mtg-auto-translate-btn')) {
       $('mtg-auto-translate-btn').addEventListener('click', function () {
         var btn = $('mtg-auto-translate-btn');
-        var targetLang = $('mtg-target-lang') ? $('mtg-target-lang').value : 'all';
+        var targetLang = ($('mtg-target-lang') ? $('mtg-target-lang').value : 'en') || 'en';
+        flushFocusedTranslationBox('mtg', targetLang);
+
         var topicMain = $('mtg-topic').value.trim();
         var topicEn = $('mtg-topic-en') ? $('mtg-topic-en').value.trim() : '';
         var topicJa = $('mtg-topic-ja').value.trim();
@@ -2878,11 +2985,12 @@
         var notesEn = $('mtg-notes-en') ? $('mtg-notes-en').value.trim() : '';
         var notesJa = $('mtg-notes-ja').value.trim();
         var actionMain = $('mtg-action-th').value.trim();
+        var actionAltTh = $('mtg-action-th-alt') ? $('mtg-action-th-alt').value.trim() : '';
         var actionEn = $('mtg-action-en') ? $('mtg-action-en').value.trim() : '';
         var actionJa = $('mtg-action-ja').value.trim();
 
-        if (!topicMain && !topicEn && !topicJa && !notesMain && !notesAltTh && !notesEn && !notesJa && !actionMain && !actionEn && !actionJa) {
-          showToast('กรุณากรอกเนื้อหาอย่างน้อย 1 ภาษา (TH / EN / JP) ก่อนกดแปลครับ', 'info');
+        if (!notesMain && !notesAltTh && !notesEn && !notesJa && !actionMain && !actionAltTh && !actionEn && !actionJa && !topicMain) {
+          showToast('กรุณากรอก Note หรือ Next Action ก่อนกดแปลครับ', 'info');
           return;
         }
         btn.disabled = true;
@@ -2890,27 +2998,28 @@
         Promise.all([
           translateForTarget(topicMain, detectTextLang(topicMain) === 'th' ? topicMain : '', topicEn, topicJa, targetLang),
           translateForTarget(notesMain, notesAltTh, notesEn, notesJa, targetLang),
-          translateForTarget(actionMain, detectTextLang(actionMain) === 'th' ? actionMain : '', actionEn, actionJa, targetLang)
+          translateForTarget(actionMain, actionAltTh, actionEn, actionJa, targetLang)
         ]).then(function (results) {
           btn.disabled = false;
           btn.textContent = t('btnTranslateSelected');
-          if (results[0].th && !$('mtg-topic').value.trim()) $('mtg-topic').value = results[0].th;
           if ($('mtg-topic-en') && results[0].en) $('mtg-topic-en').value = results[0].en;
-          if (results[0].ja) $('mtg-topic-ja').value = results[0].ja;
+          if ($('mtg-topic-ja') && results[0].ja) $('mtg-topic-ja').value = results[0].ja;
 
           if ($('mtg-notes-th-alt') && results[1].th) $('mtg-notes-th-alt').value = results[1].th;
           if ($('mtg-notes-en') && results[1].en) $('mtg-notes-en').value = results[1].en;
-          if (results[1].ja) $('mtg-notes-ja').value = results[1].ja;
+          if ($('mtg-notes-ja') && results[1].ja) $('mtg-notes-ja').value = results[1].ja;
 
-          if (results[2].th && !$('mtg-action-th').value.trim()) $('mtg-action-th').value = results[2].th;
+          if ($('mtg-action-th-alt') && results[2].th) $('mtg-action-th-alt').value = results[2].th;
           if ($('mtg-action-en') && results[2].en) $('mtg-action-en').value = results[2].en;
-          if (results[2].ja) $('mtg-action-ja').value = results[2].ja;
+          if ($('mtg-action-ja') && results[2].ja) $('mtg-action-ja').value = results[2].ja;
+
+          renderFocusedTranslationFields('mtg', targetLang);
 
           var usedGlossary = results.some(function (r) { return r.mode === 'glossary'; });
           showToast(
             usedGlossary
               ? 'แปลเบื้องต้นด้วยพจนานุกรมออฟไลน์ (ตรวจแก้เพิ่มเติมได้)'
-              : 'แปลภาษาเรียบร้อยครับ (' + String(targetLang).toUpperCase() + ')',
+              : 'แปลเป็น ' + targetLang.toUpperCase() + ' เรียบร้อยครับ',
             'success'
           );
         });
@@ -2970,6 +3079,8 @@
         if ($('mtg-prod-name') && $('mtg-prod-name').value.trim()) {
           addProductTagFromModalInputs();
         }
+        flushFocusedTranslationBox('mtg');
+
         var mainNotes = $('mtg-notes-th').value.trim();
         var altTh = $('mtg-notes-th-alt') ? $('mtg-notes-th-alt').value.trim() : '';
         var nEn = $('mtg-notes-en') ? $('mtg-notes-en').value.trim() : '';
@@ -2993,12 +3104,15 @@
         if (topicLang === 'ja' && mainTopic && !topicJa) topicJa = mainTopic;
 
         var mainAction = $('mtg-action-th').value.trim();
+        var actOrig = $('mtg-action-th').getAttribute('data-orig-val') || '';
+        var actChanged = mainAction !== actOrig;
+        var actAltTh = $('mtg-action-th-alt') ? $('mtg-action-th-alt').value.trim() : '';
         var actEn = $('mtg-action-en') ? $('mtg-action-en').value.trim() : '';
         var actJa = $('mtg-action-ja').value.trim();
         var actLang = mainAction ? detectTextLang(mainAction) : 'th';
-        var actTh = actLang === 'th' ? mainAction : '';
-        if (actLang === 'en' && mainAction && !actEn) actEn = mainAction;
-        if (actLang === 'ja' && mainAction && !actJa) actJa = mainAction;
+        var actTh = actLang === 'th' ? (mainAction || actAltTh) : actAltTh;
+        if (actLang === 'en' && mainAction && (actChanged || !actEn)) actEn = mainAction;
+        if (actLang === 'ja' && mainAction && (actChanged || !actJa)) actJa = mainAction;
 
         var id = $('mtg-id').value;
         var payload = {
@@ -3046,15 +3160,18 @@
     if ($('fu-auto-translate-btn')) {
       $('fu-auto-translate-btn').addEventListener('click', function () {
         var btn = $('fu-auto-translate-btn');
-        var targetLang = $('fu-target-lang') ? $('fu-target-lang').value : 'all';
+        var targetLang = ($('fu-target-lang') ? $('fu-target-lang').value : 'en') || 'en';
+        flushFocusedTranslationBox('fu', targetLang);
+
         var nMain = $('fu-notes-th').value.trim();
         var nAltTh = $('fu-notes-th-alt') ? $('fu-notes-th-alt').value.trim() : '';
         var nEn = $('fu-notes-en').value.trim();
         var nJa = $('fu-notes-ja').value.trim();
         var aMain = $('fu-action-th').value.trim();
+        var aAltTh = $('fu-action-th-alt') ? $('fu-action-th-alt').value.trim() : '';
         var aEn = $('fu-action-en').value.trim();
         var aJa = $('fu-action-ja').value.trim();
-        if (!nMain && !nAltTh && !nEn && !nJa && !aMain && !aEn && !aJa) {
+        if (!nMain && !nAltTh && !nEn && !nJa && !aMain && !aAltTh && !aEn && !aJa) {
           showToast('กรุณากรอกรายละเอียด Follow-up อย่างน้อย 1 ภาษาครับ', 'info');
           return;
         }
@@ -3062,23 +3179,25 @@
         btn.textContent = '⏳ กำลังแปล...';
         Promise.all([
           translateForTarget(nMain, nAltTh, nEn, nJa, targetLang),
-          translateForTarget(aMain, detectTextLang(aMain) === 'th' ? aMain : '', aEn, aJa, targetLang)
+          translateForTarget(aMain, aAltTh, aEn, aJa, targetLang)
         ]).then(function (res) {
           btn.disabled = false;
           btn.textContent = t('btnTranslateSelected');
           if ($('fu-notes-th-alt') && res[0].th) $('fu-notes-th-alt').value = res[0].th;
           if (res[0].en) $('fu-notes-en').value = res[0].en;
           if (res[0].ja) $('fu-notes-ja').value = res[0].ja;
-          if (res[1].th && !$('fu-action-th').value.trim()) $('fu-action-th').value = res[1].th;
+          if ($('fu-action-th-alt') && res[1].th) $('fu-action-th-alt').value = res[1].th;
           if (res[1].en) $('fu-action-en').value = res[1].en;
           if (res[1].ja) $('fu-action-ja').value = res[1].ja;
-          showToast('แปล Follow-up เรียบร้อยครับ (' + String(targetLang).toUpperCase() + ')', 'success');
+          renderFocusedTranslationFields('fu', targetLang);
+          showToast('แปล Follow-up เป็น ' + targetLang.toUpperCase() + ' เรียบร้อยครับ', 'success');
         });
       });
     }
     if ($('followup-form')) {
       $('followup-form').addEventListener('submit', function (e) {
         e.preventDefault();
+        flushFocusedTranslationBox('fu');
         var mid = $('fu-meeting-id').value;
         var fuMain = $('fu-notes-th').value.trim();
         var fuAltTh = $('fu-notes-th-alt') ? $('fu-notes-th-alt').value.trim() : '';
@@ -3090,10 +3209,11 @@
         if (fuLang === 'ja' && fuMain && !fuJa) fuJa = fuMain;
 
         var actMain = $('fu-action-th').value.trim();
+        var actAltTh = $('fu-action-th-alt') ? $('fu-action-th-alt').value.trim() : '';
         var actEn = $('fu-action-en').value.trim();
         var actJa = $('fu-action-ja').value.trim();
         var actLang = actMain ? detectTextLang(actMain) : 'th';
-        var actTh = actLang === 'th' ? actMain : '';
+        var actTh = actLang === 'th' ? (actMain || actAltTh) : actAltTh;
         if (actLang === 'en' && actMain && !actEn) actEn = actMain;
         if (actLang === 'ja' && actMain && !actJa) actJa = actMain;
 

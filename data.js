@@ -106,8 +106,19 @@
     'Indexable Drill',
     'End Mill',
     'Tap / Threading',
-    'Reamer / Boring'
+    'Reamer / Boring',
+    'Turning Insert',
+    'Milling Insert',
+    'Holder / Coolant',
+    'Special Custom Tool'
   ];
+
+  var MEETING_STATUS_META = {
+    'Open': { label: 'ติดตามต่อ (Open)', labelEn: 'Open Follow-up', labelJa: 'フォロー中 (Open)', css: 'status-in-progress', color: '#0284c7' },
+    'Quoted': { label: 'เสนอราคาแล้ว (Quoted)', labelEn: 'Quoted', labelJa: '見積提出済 (Quoted)', css: 'status-re-test', color: '#f59e0b' },
+    'Trial': { label: 'นัดส่งตัวอย่าง / เทส (Trial)', labelEn: 'Sample / Trial', labelJa: 'サンプル・テスト中 (Trial)', css: 'status-pending', color: '#6366f1' },
+    'Closed': { label: 'ปิดดีล / เสร็จสิ้น (Closed)', labelEn: 'Closed / Won', labelJa: '成約・完了 (Closed)', css: 'status-pass', color: '#10b981' }
+  };
 
   var TEST_TYPES = [
     'Drill Tool Life Test',
@@ -176,10 +187,11 @@
     ];
 
     return {
-      version: 5,
+      version: 6,
       users: users,
       records: [],
       visits: [],
+      meetings: [],
       auditLogs: []
     };
   }
@@ -188,6 +200,7 @@
     sha256Hex: sha256Hex,
     STATUS_META: STATUS_META,
     VISIT_STATUS_META: VISIT_STATUS_META,
+    MEETING_STATUS_META: MEETING_STATUS_META,
     PRIORITY_META: PRIORITY_META,
     CATEGORIES: CATEGORIES,
     TEST_TYPES: TEST_TYPES,

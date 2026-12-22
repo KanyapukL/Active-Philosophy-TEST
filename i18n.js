@@ -1,6 +1,6 @@
 /* ==========================================================================
    QA Pulse — Active Philosophy (Thailand) Co., Ltd.
-   Bilingual Dictionary (Thai / English)
+   Trilingual Dictionary (Thai / English / Japanese)
    ========================================================================== */
 (function (global) {
   'use strict';
@@ -11,7 +11,7 @@
     th: {
       companyName: 'Active Philosophy (Thailand) Co., Ltd.',
       appTitle: 'QA Pulse · Cutting Tools',
-      loginSubtitle: 'ระบบติดตามผลทดสอบ Drill, Tool Life และ Cost Down',
+      loginSubtitle: 'ระบบติดตามผลทดสอบ Drill, Tool Life, Cost Down และบันทึกการประชุม',
       username: 'ชื่อผู้ใช้ (Username)',
       usernamePh: 'เช่น admin, staff หรือ viewer',
       password: 'รหัสผ่าน (Password)',
@@ -30,6 +30,7 @@
       navDashboard: 'ภาพรวม Dashboard',
       navRecords: 'รายการทดสอบ Drill / Tool',
       navCalendar: 'ปฏิทิน & นัดหมายลูกค้า',
+      navMeetings: 'บันทึกการประชุม & สินค้าสนใจ',
       navAudit: 'ประวัติและ Audit Log',
       navUsers: 'จัดการผู้ใช้งาน',
       logout: 'ออกจากระบบ',
@@ -41,13 +42,15 @@
       pageRecordsSub: 'ระบุลูกค้า, วันที่ทดสอบ, Cutting Condition, Tool Life, ราคาเทียบ Cost Down และรูปภาพ',
       pageCalendarTitle: 'ปฏิทินนัดหมาย & ฐานข้อมูลการเข้าพบลูกค้า',
       pageCalendarSub: 'ลงตารางนัดเวลา บันทึกชื่อ-ตำแหน่ง, ลักษณะธุรกิจ และสินค้าที่ลูกค้าสนใจเป็น Database',
+      pageMeetingsTitle: 'บันทึกการประชุม & สินค้าที่ลูกค้าสนใจ (Meeting Notes)',
+      pageMeetingsSub: 'จดบันทึกการประชุมแยกตามลูกค้า เก็บรายการสินค้าใหม่ที่ลูกค้าสนใจ พร้อมปุ่มแปลภาษาไทย → ญี่ปุ่นสำหรับหัวหน้า',
       pageAuditTitle: 'ประวัติการใช้งานและ Audit Log',
       pageAuditSub: 'ติดตามทุกการแก้ไข สถานะ การคำนวณราคา และกิจกรรมในระบบ',
       pageUsersTitle: 'จัดการผู้ใช้งาน (Admin)',
       pageUsersSub: 'เพิ่มบัญชี ลบผู้ใช้ กำหนดสิทธิ์ Admin / User / Viewer และเปลี่ยนรหัสผ่าน',
 
       userPortalTitle: 'พอร์ทัลผู้ใช้งาน (User Portal)',
-      userPortalSub: 'ดูสรุปผลการทดสอบ Drill, Tool Life, Cost Down และดาวน์โหลดรายงาน',
+      userPortalSub: 'ดูสรุปผลการทดสอบ Drill, Tool Life, Cost Down และบันทึกการประชุม',
       userPortalBadge: 'โหมดผู้ใช้งาน (View & Track)',
 
       exportCsv: 'Export CSV',
@@ -124,8 +127,8 @@
       costSectionTitle: 'เปรียบเทียบราคา & Cost / Time Down',
       custPriceLabel: 'ราคาเดิมลูกค้า / ชิ้น',
       ourPriceLabel: 'ราคาของเรา / ชิ้น',
-      costPerUnitLabel: 'ต้นทุนต่อหน่วย (เดิม → ใหม่)',
-      moneySavedLabel: 'ประหยัดเงินต่อรอบ / ต่อเดือน',
+      costPerUnitLabel: 'Cost / Unit (เดิม → ใหม่)',
+      moneySavedLabel: 'ประหยัดเงิน (ต่อ 1 ชิ้น / ต่อเดือน)',
       timeSavedLabel: 'ประหยัดเวลาต่อชิ้น / ต่อเดือน',
       photosTitle: 'รูปภาพประกอบการทดสอบ',
       addPhotoBtn: '+ เพิ่มรูปภาพ',
@@ -155,12 +158,25 @@
       calVisitModalNew: 'เพิ่มนัดหมาย & ข้อมูลเข้าพบลูกค้า',
       calVisitModalEdit: 'แก้ไขนัดหมายเข้าพบลูกค้า',
       calEmptyVisits: 'ยังไม่มีข้อมูลการเข้าพบลูกค้าที่ตรงกับเงื่อนไข',
-      calAllStatuses: 'สถานะนัดหมาย: ทั้งหมด'
+      calAllStatuses: 'สถานะนัดหมาย: ทั้งหมด',
+
+      mtgNewBtn: '+ จดบันทึกการประชุม',
+      mtgExportCsv: 'Export Meeting CSV',
+      mtgTranslateAllBtn: '🇯🇵 แปลโน้ตไทย → ญี่ปุ่นทั้งหมด',
+      mtgSearchPh: 'ค้นหาบริษัทลูกค้า, หัวข้อ, สินค้าที่สนใจ, ผู้เข้าร่วม, เนื้อหาประชุม...',
+      mtgAllStatuses: 'สถานะติดตาม: ทั้งหมด',
+      mtgEmpty: 'ยังไม่มีบันทึกการประชุมที่ตรงกับตัวกรอง (กด "+ จดบันทึกการประชุม" เพื่อเริ่มต้น)',
+      mtgLangLabel: 'ภาษาที่แสดงโน้ต:',
+      mtgLangTh: '🇹🇭 ไทย',
+      mtgLangJa: '🇯🇵 日本語 (หัวหน้า)',
+      mtgLangDual: '🇹🇭+🇯🇵 คู่กัน',
+      mtgModalNew: 'จดบันทึกการประชุมลูกค้า (Meeting Note)',
+      mtgModalEdit: 'แก้ไขบันทึกการประชุม'
     },
     en: {
       companyName: 'Active Philosophy (Thailand) Co., Ltd.',
       appTitle: 'QA Pulse · Cutting Tools',
-      loginSubtitle: 'Drill Testing, Tool Life Benchmark & Cost Down Summary',
+      loginSubtitle: 'Drill Testing, Tool Life Benchmark, Cost Down & Meeting Notes',
       username: 'Username',
       usernamePh: 'e.g. admin, staff, or viewer',
       password: 'Password',
@@ -179,6 +195,7 @@
       navDashboard: 'Dashboard Overview',
       navRecords: 'Drill / Tool Trials',
       navCalendar: 'Calendar & Customer Visits',
+      navMeetings: 'Meeting Notes & Interests',
       navAudit: 'Audit Log',
       navUsers: 'User Management',
       logout: 'Sign Out',
@@ -190,13 +207,15 @@
       pageRecordsSub: 'Track customer, test date, cutting condition, tool life, cost down & inspection photos',
       pageCalendarTitle: 'Customer Visit Calendar & CRM Database',
       pageCalendarSub: 'Schedule appointments and record contact name, job title, business activity & customer interests',
+      pageMeetingsTitle: 'Customer Meeting Notes & Product Interests',
+      pageMeetingsSub: 'Filter meeting notes by customer, log new trading products of interest, and translate Thai notes to Japanese',
       pageAuditTitle: 'Activity History & Audit Log',
       pageAuditSub: 'Full trace of edits, status changes, price calculations, and user actions',
       pageUsersTitle: 'User Management (Admin)',
       pageUsersSub: 'Add/delete users, assign Admin / User / Viewer roles, and reset passwords',
 
       userPortalTitle: 'User Portal (View & Track)',
-      userPortalSub: 'Browse Drill Trial Results, Tool Life Achievement, Cost Down & Export Reports',
+      userPortalSub: 'Browse Drill Trial Results, Tool Life, Cost Down & Meeting Notes',
       userPortalBadge: 'User Mode (View & Track)',
 
       exportCsv: 'Export CSV',
@@ -274,7 +293,7 @@
       custPriceLabel: 'Customer Tool Price',
       ourPriceLabel: 'Our Tool Price',
       costPerUnitLabel: 'Cost / Unit (Old → New)',
-      moneySavedLabel: 'Cost Down (Per Tool Life / Monthly)',
+      moneySavedLabel: 'Save Cost (Per pc / Monthly)',
       timeSavedLabel: 'Time Saved (Per Unit / Monthly)',
       photosTitle: 'Inspection Photos',
       addPhotoBtn: '+ Add Photo',
@@ -304,14 +323,192 @@
       calVisitModalNew: 'Schedule Customer Visit & Contact Details',
       calVisitModalEdit: 'Edit Customer Visit',
       calEmptyVisits: 'No customer visits match your filters',
-      calAllStatuses: 'All Visit Statuses'
+      calAllStatuses: 'All Visit Statuses',
+
+      mtgNewBtn: '+ New Meeting Note',
+      mtgExportCsv: 'Export Meeting CSV',
+      mtgTranslateAllBtn: '🇯🇵 Translate TH → JP All',
+      mtgSearchPh: 'Search customer, topic, interested products, attendees, notes...',
+      mtgAllStatuses: 'All Follow-up Statuses',
+      mtgEmpty: 'No meeting notes match your filters',
+      mtgLangLabel: 'Note Display:',
+      mtgLangTh: '🇹🇭 Thai',
+      mtgLangJa: '🇯🇵 日本語 (Boss)',
+      mtgLangDual: '🇹🇭+🇯🇵 Dual',
+      mtgModalNew: 'New Customer Meeting Note',
+      mtgModalEdit: 'Edit Meeting Note'
+    },
+    ja: {
+      companyName: 'Active Philosophy (Thailand) Co., Ltd.',
+      appTitle: 'QA Pulse · 切削工具テスト管理',
+      loginSubtitle: 'ドリルテスト・工具寿命・コストダウン・商談メモ管理システム',
+      username: 'ユーザー名 (Username)',
+      usernamePh: '例: admin, staff, viewer',
+      password: 'パスワード (Password)',
+      passwordPh: 'パスワードを入力',
+      signIn: 'ログイン',
+      demoTitle: 'デモアカウント:',
+      demoAdminTitle: 'Admin (管理者)',
+      demoAdminSub: 'admin / admin123 · 全権限',
+      demoStaffTitle: 'Staff (テスト担当)',
+      demoStaffSub: 'staff / staff123 · 記録・更新',
+      demoViewerTitle: 'User (閲覧専用)',
+      demoViewerSub: 'viewer / viewer123 · 閲覧・CSV出力',
+      openUserPortal: 'ユーザーポータルへ →',
+      openAdminPortal: '管理者ポータルへ →',
+
+      navDashboard: 'ダッシュボード概要',
+      navRecords: 'ドリル / 工具テスト一覧',
+      navCalendar: '訪問予定 & 顧客DB',
+      navMeetings: '商談メモ・顧客関心製品',
+      navAudit: '操作履歴 (Audit Log)',
+      navUsers: 'ユーザー管理',
+      logout: 'ログアウト',
+      menu: 'メニュー',
+
+      pageDashboardTitle: '切削工具 テスト・品質管理概要',
+      pageDashboardSub: '顧客工具寿命達成率、コストダウン削減額、最新テスト状況',
+      pageRecordsTitle: 'ドリル・切削工具 テスト記録一覧',
+      pageRecordsSub: '顧客・テスト日・切削条件・工具寿命・コストダウン・写真を管理',
+      pageCalendarTitle: '顧客訪問カレンダー & 顧客情報DB',
+      pageCalendarSub: '訪問スケジュール、担当者・役職、事業内容、関心製品を管理',
+      pageMeetingsTitle: '顧客商談メモ・関心製品リスト (Meeting Notes)',
+      pageMeetingsSub: '顧客別に商談履歴と関心製品を絞り込み、タイ語メモを日本語で確認できます',
+      pageAuditTitle: '操作履歴 (Audit Log)',
+      pageAuditSub: '編集・ステータス変更・価格計算などの全履歴を追跡',
+      pageUsersTitle: 'ユーザー管理 (Admin)',
+      pageUsersSub: 'アカウント追加・削除、権限設定、パスワード変更',
+
+      userPortalTitle: 'ユーザーポータル (閲覧・共有)',
+      userPortalSub: 'テスト結果、工具寿命、コストダウン、商談メモを確認',
+      userPortalBadge: 'ユーザーモード',
+
+      exportCsv: 'CSV出力',
+      backupJson: 'JSONバックアップ',
+      restoreJson: 'JSON復元',
+      resetData: 'デモ初期化',
+      newRecord: '+ 新規テスト記録',
+      newUser: '+ ユーザー追加',
+
+      kpiTotal: '総テスト件数',
+      kpiAvgScore: '平均品質スコア',
+      kpiAchieved: '目標工具寿命 達成率',
+      kpiAchievedFoot: '目標達成',
+      kpiCases: '件',
+      kpiAvgTarget: '平均',
+      kpiCostDown: '平均コストダウン (達成案件)',
+      kpiCostDownFoot: '平均削減時間',
+      kpiActive: 'テスト中 / 未達成',
+
+      chartDonutTitle: 'テストステータス内訳',
+      chartDonutSub: '項目クリックで絞り込み',
+      chartToolLifeTitle: '顧客従来品 vs 当社テスト結果 (工具寿命)',
+      chartToolLifeSub: '項目クリックで詳細・写真・コストダウンを表示',
+      chartCatTitle: '工具カテゴリー別テスト結果',
+      chartCatSub: '超硬ドリル、スローアウェイ、エンドミル、タップ、リーマ',
+      chartDefectTitle: '主な摩耗・不具合要因',
+      chartDefectSub: 'チッピング、逃げ面摩耗、構成刃先など',
+      chartTrendTitle: '日別テスト実施推移',
+      chartTrendSub: '直近7日間のテスト実績',
+      urgentTitle: '要フォロー案件 (未達成 / NG / 再テスト / 優先度高)',
+      urgentSub: '「詳細」をクリックして摩耗写真・切削条件・コストダウンを確認',
+      viewAll: 'すべて表示 →',
+
+      colCode: 'ID',
+      colCustomerTool: '顧客名 & 製品 (工具)',
+      colConditionMat: '切削条件 & 被削材',
+      colToolLife: '工具寿命 (従来 vs 実績)',
+      colCostTime: 'コスト / 時間削減',
+      colPhoto: '写真',
+      colStatusDate: '状態 & テスト日',
+      colActions: '操作',
+
+      openBtn: '詳細',
+      editBtn: '編集',
+      deleteBtn: '削除',
+      calcCostBtn: '価格・コスト計算',
+
+      allStatus: 'すべて',
+      allCustomers: '全顧客',
+      allToolLife: '工具寿命: すべて',
+      tlAchievedOpt: '達成 (目標以上)',
+      tlNotAchievedOpt: '未達成 (目標未満)',
+      tlTestingOpt: 'テスト中',
+      allToolTypes: '全工具タイプ',
+      sortDateDesc: '並び替え: テスト日新しい順',
+      sortTlDesc: '並び替え: 工具寿命達成率順',
+      sortCostDesc: '並び替え: コスト削減率順',
+      sortScoreDesc: '並び替え: スコア順',
+
+      searchPh: 'ID、顧客、ドリル型番、材質、条件で検索...',
+      emptyRecords: '条件に一致するテスト記録がありません',
+      emptyUrgent: '現在フォローが必要な案件はありません',
+
+      customerLabel: '顧客名',
+      testDateLabel: 'テスト日',
+      toolTypeLabel: '工具カテゴリー / テスト種別',
+      materialLabel: '被削材',
+      custTlLabel: '顧客従来の工具寿命',
+      achTlLabel: '当社テスト実績寿命 (差)',
+      testerLabel: 'テスト担当者',
+      scoreLabel: '評価スコア',
+      conditionLabel: '切削条件',
+      wearLabel: '摩耗状態・原因',
+      costSectionTitle: '価格比較 & コスト / 時間削減分析',
+      custPriceLabel: '顧客従来品 単価',
+      ourPriceLabel: '当社提案品 単価',
+      costPerUnitLabel: '加工単価 (従来 → 提案)',
+      moneySavedLabel: 'コスト削減額 (1本あたり / 月間)',
+      timeSavedLabel: '時間短縮 (1個あたり / 月間)',
+      photosTitle: 'テスト写真',
+      addPhotoBtn: '+ 写真追加',
+      checklistTitle: '確認チェックリスト',
+      notesTitle: 'チームメモ',
+      notePh: '現場メモ・測定結果を追加...',
+      sendBtn: '送信',
+      historyTitle: '変更履歴',
+
+      modalNewTitle: '新規テスト結果登録',
+      modalEditTitle: 'テスト記録編集',
+      cancelBtn: 'キャンセル',
+      saveBtn: '保存',
+      costModalTitle: '単価入力 & コスト / 時間削減計算',
+      saveCostBtn: '価格・時間データを保存',
+      closePhotoBtn: '✕ 閉じる',
+
+      offlineTitle: 'オフラインモード',
+      offlineNote: 'ブラウザローカル保存（オフライン動作対応）',
+
+      calNewVisit: '+ 顧客訪問予定を追加',
+      calTodayBtn: '今月',
+      calDbTitle: '顧客訪問データベース',
+      calDbSub: '担当者・役職、事業内容、関心製品の履歴を管理',
+      calExportVisits: '訪問CSV出力',
+      calSearchPh: '会社名、担当者、役職、事業内容、関心内容で検索...',
+      calVisitModalNew: '顧客訪問予定・情報登録',
+      calVisitModalEdit: '顧客訪問予定を編集',
+      calEmptyVisits: '条件に一致する訪問記録がありません',
+      calAllStatuses: '訪問ステータス: すべて',
+
+      mtgNewBtn: '+ 商談メモを追加',
+      mtgExportCsv: '商談CSV出力',
+      mtgTranslateAllBtn: '🇯🇵 タイ語→日本語 一括翻訳',
+      mtgSearchPh: '顧客名、議題、関心製品、出席者、メモ内容で検索...',
+      mtgAllStatuses: 'フォロー状態: すべて',
+      mtgEmpty: '該当する商談メモがありません',
+      mtgLangLabel: '表示言語:',
+      mtgLangTh: '🇹🇭 タイ語',
+      mtgLangJa: '🇯🇵 日本語 (上司向け)',
+      mtgLangDual: '🇹🇭+🇯🇵 日タイ併記',
+      mtgModalNew: '顧客商談メモ新規登録',
+      mtgModalEdit: '商談メモ編集'
     }
   };
 
   var currentLang = (function () {
     try {
       var saved = global.localStorage && global.localStorage.getItem(STORAGE_LANG_KEY);
-      return saved === 'en' ? 'en' : 'th';
+      return (saved === 'en' || saved === 'ja') ? saved : 'th';
     } catch (e) {
       return 'th';
     }
@@ -322,7 +519,7 @@
   }
 
   function setLang(lang) {
-    currentLang = lang === 'en' ? 'en' : 'th';
+    currentLang = (lang === 'en' || lang === 'ja') ? lang : 'th';
     try {
       if (global.localStorage) global.localStorage.setItem(STORAGE_LANG_KEY, currentLang);
     } catch (e) {}

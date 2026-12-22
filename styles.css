@@ -1844,3 +1844,178 @@ tbody tr:hover {
     padding: 0 !important;
   }
 }
+
+/* ---------- Meeting Notes, Interested Products & Save Cost Summary ---------- */
+.save-cost-explain {
+  margin-top: 8px;
+  padding: 8px 11px;
+  border-radius: 8px;
+  background: #ecfdf5;
+  border: 1px solid #a7f3d0;
+  color: #065f46;
+  font-size: 12px;
+  line-height: 1.55;
+}
+
+.save-cost-explain.is-warn {
+  background: #fffbeb;
+  border-color: #fde68a;
+  color: #92400e;
+}
+
+.meeting-summary-strip {
+  padding: 12px 18px;
+  border-top: 1px solid var(--border-color);
+  background: #f8fbff;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.meetings-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(380px, 1fr));
+  gap: 16px;
+}
+
+.meeting-card {
+  background: var(--bg-surface);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-sm);
+  padding: 16px 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.meeting-card-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.meeting-company-btn {
+  border: none;
+  background: transparent;
+  padding: 0;
+  text-align: left;
+  font-size: 15px;
+  font-weight: 800;
+  color: #0369a1;
+  cursor: pointer;
+}
+
+.meeting-company-btn:hover {
+  text-decoration: underline;
+}
+
+.mtg-prod-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.mtg-prod-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 9px;
+  border-radius: 999px;
+  background: #eff6ff;
+  border: 1px solid #bfdbfe;
+  color: #1e40af;
+  font-size: 11.5px;
+  font-weight: 600;
+}
+
+.mtg-prod-chip small {
+  color: #475569;
+  font-weight: 500;
+}
+
+.mtg-note-block {
+  background: #f8fafc;
+  border: 1px solid var(--border-color);
+  border-radius: 8px;
+  padding: 10px 12px;
+  font-size: 12.8px;
+  line-height: 1.55;
+  white-space: pre-line;
+}
+
+.mtg-note-block.is-ja {
+  background: #f0f9ff;
+  border-color: #bae6fd;
+}
+
+.mtg-dual-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+.mtg-quick-cats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.mtg-quick-cat-btn {
+  border: 1px solid #bae6fd;
+  background: #ffffff;
+  color: #0369a1;
+  border-radius: 999px;
+  padding: 3px 9px;
+  font-size: 11.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.mtg-quick-cat-btn:hover {
+  background: #e0f2fe;
+}
+
+.mtg-prod-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 10px;
+}
+
+.mtg-prod-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: #ffffff;
+  border: 1px solid #93c5fd;
+  color: #1e3a8a;
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.mtg-prod-tag button {
+  border: none;
+  background: transparent;
+  color: #be123c;
+  font-weight: 800;
+  cursor: pointer;
+  padding: 0 2px;
+}
+
+.mtg-ja-box {
+  background: #f0f9ff;
+  border: 1px solid #bae6fd;
+  border-radius: 10px;
+  padding: 12px 14px;
+}
+
+@media (max-width: 780px) {
+  .meetings-grid,
+  .mtg-dual-grid {
+    grid-template-columns: 1fr;
+  }
+}

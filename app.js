@@ -28,7 +28,12 @@
     calYear: new Date().getFullYear(),
     calMonth: new Date().getMonth(),
     visitsSearch: '',
-    visitsStatusFilter: 'ALL'
+    visitsStatusFilter: 'ALL',
+    meetingsCustomerFilter: 'ALL',
+    meetingsStatusFilter: 'ALL',
+    meetingsSearch: '',
+    meetingsNoteLang: (window.QAI18n && window.QAI18n.getLang() === 'ja') ? 'ja' : 'th',
+    modalMeetingProducts: []
   };
 
   function $(id) {
@@ -41,6 +46,10 @@
 
   function isEn() {
     return I18n && I18n.getLang() === 'en';
+  }
+
+  function isJa() {
+    return I18n && I18n.getLang() === 'ja';
   }
 
   function escHtml(str) {
@@ -205,6 +214,15 @@
         return '<option value="' + escHtml(c) + '"></option>';
       }).join('');
     }
+
+    var mtgCustSel = $('meetings-customer-filter');
+    if (mtgCustSel) {
+      mtgCustSel.innerHTML = '<option value="ALL">' + escHtml(t('allCustomers')) + ' (' + customers.length + ')</option>' +
+        customers.map(function (c) {
+          return '<option value="' + escHtml(c) + '">' + escHtml(c) + '</option>';
+        }).join('');
+      mtgCustSel.value = customers.indexOf(ui.meetingsCustomerFilter) !== -1 ? ui.meetingsCustomerFilter : 'ALL';
+    }
   }
 
   /* ---------- Image Resize & Lightbox ---------- */
@@ -313,6 +331,9 @@
     if ($('cal-new-visit-btn')) {
       $('cal-new-visit-btn').classList.toggle('hidden', !canEdit);
     }
+    if ($('new-meeting-btn')) {
+      $('new-meeting-btn').classList.toggle('hidden', !canEdit);
+    }
 
     if (PORTAL_MODE === 'admin') {
       $('nav-users-btn').classList.toggle('hidden', !isAdmin);
@@ -321,7 +342,7 @@
       if ($('clear-data-btn')) $('clear-data-btn').classList.toggle('hidden', !isAdmin);
       if (!isAdmin && ui.view === 'users') ui.view = 'dashboard';
     } else {
-      if (ui.view !== 'dashboard' && ui.view !== 'records' && ui.view !== 'calendar') {
+      if (ui.view !== 'dashboard' && ui.view !== 'records' && ui.view !== 'calendar' && ui.view !== 'meetings') {
         ui.view = 'dashboard';
       }
     }
@@ -346,6 +367,9 @@
     } else if (ui.view === 'calendar') {
       titleKey = 'pageCalendarTitle';
       subKey = 'pageCalendarSub';
+    } else if (ui.view === 'meetings') {
+      titleKey = 'pageMeetingsTitle';
+      subKey = 'pageMeetingsSub';
     } else if (ui.view === 'audit') {
       titleKey = 'pageAuditTitle';
       subKey = 'pageAuditSub';
@@ -397,13 +421,16 @@
   function renderCurrentView() {
     var records = Store.getRecords();
     var visits = Store.getVisits();
+    var meetings = (typeof Store.getMeetings === 'function') ? Store.getMeetings() : [];
     $('nav-records-count').textContent = records.length;
     if ($('nav-visits-count')) $('nav-visits-count').textContent = visits.length;
+    if ($('nav-meetings-count')) $('nav-meetings-count').textContent = meetings.length;
     refreshCustomerLists();
 
     if (ui.view === 'dashboard') renderDashboard(records);
     else if (ui.view === 'records') renderRecordsView(records);
     else if (ui.view === 'calendar') renderCalendarView(visits, records);
+    else if (ui.view === 'meetings') renderMeetingsView(meetings);
     else if (ui.view === 'audit') renderAuditView();
     else if (ui.view === 'users') renderUsersView();
 
@@ -574,8 +601,9 @@
         var saveCls = ct.costDownPct >= 0 ? 'cost-save' : 'cost-warn';
         var sign = ct.costDownPct >= 0 ? '-' : '+';
         costSummaryHtml += '<div><span class="cost-pill ' + saveCls + '">Cost ' + sign + Math.abs(ct.costDownPct) + '%</span></div>';
+        costSummaryHtml += '<div style="font-size:11.5px;color:#334e68;margin-top:2px;">' + (ct.moneySavedPerLife >= 0 ? (en ? 'Save ' : (isJa() ? '削減 ' : 'ประหยัด ')) : '+') + '฿' + formatNum(Math.abs(ct.moneySavedPerLife)) + '/pc</div>';
         if (ct.moneySavedPerMonth !== 0) {
-          costSummaryHtml += '<div style="font-size:11.5px;color:#047857;margin-top:2px;">' + (ct.moneySavedPerMonth >= 0 ? (en ? 'Save ' : 'ประหยัด ') : '+') + '฿' + formatNum(Math.abs(ct.moneySavedPerMonth)) + (en ? '/mo' : '/ด.') + '</div>';
+          costSummaryHtml += '<div style="font-size:11.5px;color:#047857;margin-top:1px;"><b>' + (ct.moneySavedPerMonth >= 0 ? (en ? 'Save ' : (isJa() ? '月間 ' : 'ประหยัด ')) : '+') + '฿' + formatNum(Math.abs(ct.moneySavedPerMonth)) + (en ? '/mo' : (isJa() ? '/月' : '/ด.')) + '</b></div>';
         }
       } else {
         costSummaryHtml += '<div style="font-size:11.5px;color:#94a3b8;">' + (en ? 'No price set' : 'ยังไม่ระบุราคา') + '</div>';
@@ -920,6 +948,391 @@
     }
   }
 
+  /* ---------- Thai -> Japanese Translator & Meeting Notes View ---------- */
+  var TH_JA_GLOSSARY = [
+    ['ลูกค้าสนใจสินค้าใหม่', '顧客は新製品に興味を示している'],
+    ['ลูกค้าสนใจ', '顧客が興味を持っている製品'],
+    ['สนใจสินค้า', '関心製品'],
+    ['ขอใบเสนอราคา', '見積書を依頼'],
+    ['ใบเสนอราคา', '見積書'],
+    ['ส่งใบเสนอราคา', '見積書を送付する'],
+    ['นัดส่งตัวอย่าง', 'サンプル送付の予定'],
+    ['ส่งตัวอย่าง', 'サンプル送付'],
+    ['ตัวอย่าง', 'サンプル'],
+    ['นัดทดสอบ', 'テスト実施予定'],
+    ['ทดสอบหน้าเครื่อง', '実機テスト'],
+    ['ทดสอบ', 'テスト'],
+    ['ลดต้นทุน', 'コストダウン'],
+    ['ประหยัดต้นทุน', 'コスト削減'],
+    ['ราคาเดิม', '従来単価'],
+    ['ราคา', '価格・単価'],
+    ['ดอกสว่านคาร์ไบด์', '超硬ドリル'],
+    ['ดอกสว่าน', 'ドリル'],
+    ['เอนด์มิล', 'エンドミル'],
+    ['เม็ดมีดกลึง', '旋削インサート'],
+    ['เม็ดมีดกัด', 'フライスインサート'],
+    ['เม็ดมีด', 'インサート'],
+    ['ต๊าปเกลียว', 'タップ'],
+    ['ต๊าป', 'タップ'],
+    ['รีมเมอร์', 'リーマ'],
+    ['เหล็กหล่อ', '鋳鉄'],
+    ['สแตนเลส', 'ステンレス鋼'],
+    ['อลูมิเนียม', 'アルミ材'],
+    ['ปัญหา', '課題・問題点'],
+    ['บิ่น', 'チッピング'],
+    ['สึกหรอเร็ว', '摩耗が早い'],
+    ['สัปดาห์หน้า', '来週'],
+    ['เดือนหน้า', '来月'],
+    ['ด่วน', '至急'],
+    ['ติดตามผล', 'フォローアップ'],
+    ['ประชุม', '商談・打ち合わせ'],
+    ['ลูกค้า', '顧客'],
+    ['ฝ่ายจัดซื้อ', '購買部'],
+    ['วิศวกร', '技術担当'],
+    ['ผู้จัดการฝ่ายผลิต', '製造部長']
+  ];
+
+  function offlineGlossaryTranslateThToJa(text) {
+    var src = String(text || '').trim();
+    if (!src) return '';
+    var out = src;
+    TH_JA_GLOSSARY.forEach(function (pair) {
+      out = out.split(pair[0]).join(pair[1]);
+    });
+    return out;
+  }
+
+  function translateThaiToJapanese(text) {
+    var src = String(text || '').trim();
+    if (!src) return Promise.resolve({ text: '', mode: 'empty' });
+    if (typeof window.fetch !== 'function') {
+      return Promise.resolve({ text: offlineGlossaryTranslateThToJa(src), mode: 'glossary' });
+    }
+
+    var controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    var timer = controller ? setTimeout(function () { controller.abort(); }, 6000) : null;
+    var url = 'https://translate.googleapis.com/translate_a/single?client=gtx&sl=th&tl=ja&dt=t&q=' + encodeURIComponent(src);
+
+    return window.fetch(url, controller ? { signal: controller.signal } : {})
+      .then(function (res) {
+        if (timer) clearTimeout(timer);
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        return res.json();
+      })
+      .then(function (json) {
+        if (Array.isArray(json) && Array.isArray(json[0])) {
+          var translated = json[0].map(function (seg) { return seg && seg[0] ? seg[0] : ''; }).join('');
+          if (translated && translated.trim()) {
+            return { text: translated.trim(), mode: 'online' };
+          }
+        }
+        throw new Error('EMPTY_RESULT');
+      })
+      .catch(function () {
+        if (timer) clearTimeout(timer);
+        var myMemoryUrl = 'https://api.mymemory.translated.net/get?q=' + encodeURIComponent(src.slice(0, 480)) + '&langpair=th|ja';
+        return window.fetch(myMemoryUrl)
+          .then(function (r2) { return r2.ok ? r2.json() : null; })
+          .then(function (j2) {
+            var txt2 = j2 && j2.responseData && j2.responseData.translatedText;
+            if (txt2 && txt2.trim()) {
+              return { text: txt2.trim(), mode: 'online' };
+            }
+            return { text: offlineGlossaryTranslateThToJa(src), mode: 'glossary' };
+          })
+          .catch(function () {
+            return { text: offlineGlossaryTranslateThToJa(src), mode: 'glossary' };
+          });
+      });
+  }
+
+  function meetingStatusBadge(status) {
+    var meta = (Data.MEETING_STATUS_META && Data.MEETING_STATUS_META[status]) || { css: 'status-in-progress' };
+    return '<span class="badge ' + meta.css + '"><span class="badge-dot"></span>' + escHtml(status) + '</span>';
+  }
+
+  function renderMeetingsView(meetings) {
+    var listEl = $('meetings-list');
+    if (!listEl) return;
+    var canEdit = canEditCurrentUser();
+
+    var stSel = $('meetings-status-filter');
+    if (stSel) {
+      var prevMSt = stSel.value || ui.meetingsStatusFilter;
+      stSel.innerHTML =
+        '<option value="ALL">' + escHtml(t('mtgAllStatuses')) + '</option>' +
+        '<option value="Open">Open</option>' +
+        '<option value="Quoted">Quoted</option>' +
+        '<option value="Trial">Trial</option>' +
+        '<option value="Closed">Closed</option>';
+      stSel.value = prevMSt;
+    }
+
+    document.querySelectorAll('[data-mtg-lang]').forEach(function (btn) {
+      btn.classList.toggle('active', btn.getAttribute('data-mtg-lang') === ui.meetingsNoteLang);
+    });
+
+    var q = ui.meetingsSearch.trim().toLowerCase();
+    var filtered = (meetings || []).filter(function (m) {
+      if (ui.meetingsCustomerFilter !== 'ALL' && m.customerCompany !== ui.meetingsCustomerFilter) return false;
+      if (ui.meetingsStatusFilter !== 'ALL' && m.status !== ui.meetingsStatusFilter) return false;
+      if (q) {
+        var prodStr = (m.interestedProducts || []).map(function (p) {
+          return [p.name, p.category, p.note].join(' ');
+        }).join(' ');
+        var hay = [
+          m.id, m.customerCompany, m.attendees, m.meetingTopic, m.meetingTopicJa,
+          prodStr, m.notesTh, m.notesJa, m.nextActionTh, m.nextActionJa, m.owner
+        ].join(' ').toLowerCase();
+        if (hay.indexOf(q) === -1) return false;
+      }
+      return true;
+    }).sort(function (a, b) {
+      return String(b.meetingDate + ' ' + b.meetingTime).localeCompare(String(a.meetingDate + ' ' + a.meetingTime));
+    });
+
+    // Customer Interest Summary Strip
+    var sumEl = $('meetings-customer-summary');
+    if (sumEl) {
+      var prodMap = {};
+      filtered.forEach(function (m) {
+        (m.interestedProducts || []).forEach(function (p) {
+          var key = p.name;
+          if (!prodMap[key]) prodMap[key] = { name: p.name, category: p.category, count: 0 };
+          prodMap[key].count++;
+        });
+      });
+      var uniqueProds = Object.keys(prodMap).map(function (k) { return prodMap[k]; });
+      if (filtered.length > 0 && (ui.meetingsCustomerFilter !== 'ALL' || uniqueProds.length > 0)) {
+        var custLabel = ui.meetingsCustomerFilter !== 'ALL'
+          ? ('🏢 <b>' + escHtml(ui.meetingsCustomerFilter) + '</b> · ' + filtered.length + (isJa() ? '件の商談' : (isEn() ? ' meetings' : ' ครั้งที่ประชุม')))
+          : ('📊 ' + (isJa() ? '関心製品サマリー' : (isEn() ? 'Interested Products Summary' : 'สรุปสินค้าที่ลูกค้าสนใจทั้งหมด')) + ' (' + filtered.length + (isJa() ? '件' : (isEn() ? ' meetings' : ' ครั้ง')) + ')');
+        var resetCustBtn = ui.meetingsCustomerFilter !== 'ALL'
+          ? ' <button type="button" class="btn btn-ghost btn-sm" id="mtg-clear-cust-btn" style="padding:2px 8px;">✕ ' + (isJa() ? '全顧客を表示' : (isEn() ? 'Show All Customers' : 'ดูทุกลูกค้า')) + '</button>'
+          : '';
+        sumEl.innerHTML =
+          '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;font-size:12.5px;">' +
+            '<div>' + custLabel + resetCustBtn + '</div>' +
+            '<div style="color:#627d98;font-size:11.5px;">' + (isJa() ? '製品クリックで検索絞り込み' : (isEn() ? 'Click any product to filter' : 'คลิกชื่อสินค้าเพื่อกรองดูประวัติ')) + '</div>' +
+          '</div>' +
+          (uniqueProds.length
+            ? '<div class="mtg-prod-list">' + uniqueProds.map(function (p) {
+                return '<button type="button" class="mtg-prod-chip" style="cursor:pointer;" data-mtg-filter-prod="' + escHtml(p.name) + '">📦 ' + escHtml(p.name) + (p.count > 1 ? ' <small>×' + p.count + '</small>' : '') + '</button>';
+              }).join('') + '</div>'
+            : '');
+        sumEl.classList.remove('hidden');
+      } else {
+        sumEl.classList.add('hidden');
+      }
+    }
+
+    if (!filtered.length) {
+      listEl.innerHTML = '<div class="card" style="grid-column:1 / -1;"><div class="empty-state">' + escHtml(t('mtgEmpty')) + '</div></div>';
+      return;
+    }
+
+    listEl.innerHTML = filtered.map(function (m) {
+      var prodsHtml = (m.interestedProducts && m.interestedProducts.length)
+        ? '<div class="mtg-prod-list">' + m.interestedProducts.map(function (p) {
+            return '<span class="mtg-prod-chip">📦 ' + escHtml(p.name) +
+              (p.category ? ' <small>[' + escHtml(p.category) + ']</small>' : '') +
+              (p.note ? ' <small>· ' + escHtml(p.note) + '</small>' : '') +
+            '</span>';
+          }).join('') + '</div>'
+        : '<div style="font-size:12px;color:#94a3b8;">-</div>';
+
+      var topicText = ui.meetingsNoteLang === 'ja'
+        ? (m.meetingTopicJa || m.meetingTopic || '-')
+        : (ui.meetingsNoteLang === 'dual' && m.meetingTopicJa
+          ? ((m.meetingTopic || '-') + ' / ' + m.meetingTopicJa)
+          : (m.meetingTopic || '-'));
+
+      var noteBodyHtml = '';
+      if (ui.meetingsNoteLang === 'ja') {
+        noteBodyHtml = m.notesJa
+          ? '<div class="mtg-note-block is-ja"><b>🇯🇵 日本語メモ:</b>\n' + escHtml(m.notesJa) +
+              (m.nextActionJa ? '\n\n<b>▶ 次のアクション:</b> ' + escHtml(m.nextActionJa) : '') + '</div>'
+          : '<div class="mtg-note-block is-ja" style="color:#64748b;"><i>ยังไม่มีคำแปลญี่ปุ่น — กดปุ่ม "🇯🇵 แปลเป็นญี่ปุ่น" ด้านล่างได้เลย</i>\n\n' + escHtml(m.notesTh || '-') + '</div>';
+      } else if (ui.meetingsNoteLang === 'dual') {
+        noteBodyHtml =
+          '<div class="mtg-dual-grid">' +
+            '<div class="mtg-note-block"><b>🇹🇭 ภาษาไทย:</b>\n' + escHtml(m.notesTh || '-') +
+              (m.nextActionTh ? '\n\n<b>▶ Next:</b> ' + escHtml(m.nextActionTh) : '') + '</div>' +
+            '<div class="mtg-note-block is-ja"><b>🇯🇵 日本語:</b>\n' + escHtml(m.notesJa || '(ยังไม่ได้แปล — กดปุ่มแปลด้านล่าง)') +
+              (m.nextActionJa ? '\n\n<b>▶ 次回:</b> ' + escHtml(m.nextActionJa) : '') + '</div>' +
+          '</div>';
+      } else {
+        noteBodyHtml = '<div class="mtg-note-block">' + escHtml(m.notesTh || '-') +
+          (m.nextActionTh ? '\n\n<b>▶ ' + (isEn() ? 'Next Action: ' : 'ติดตามต่อ: ') + '</b>' + escHtml(m.nextActionTh) : '') + '</div>';
+      }
+
+      var translateBtn = canEdit
+        ? '<button type="button" class="btn btn-soft btn-sm" data-translate-meeting="' + escHtml(m.id) + '">' +
+            (m.notesJa ? '🇯🇵 อัปเดตคำแปล JP' : '🇯🇵 แปลเป็นญี่ปุ่น') +
+          '</button>'
+        : '';
+
+      var editDelHtml = canEdit
+        ? '<button type="button" class="btn btn-ghost btn-sm" data-edit-meeting="' + escHtml(m.id) + '">' + escHtml(t('editBtn')) + '</button>' +
+          '<button type="button" class="btn btn-ghost btn-sm" style="color:#be123c;" data-delete-meeting="' + escHtml(m.id) + '">' + escHtml(t('deleteBtn')) + '</button>'
+        : '';
+
+      var linkedTrialBtn = m.linkedTrialId && Store.getRecordById(m.linkedTrialId)
+        ? '<button type="button" class="btn btn-soft btn-sm mono" style="padding:2px 7px;font-size:11px;" data-open-drawer="' + escHtml(m.linkedTrialId) + '">🔗 ' + escHtml(m.linkedTrialId) + '</button>'
+        : '';
+
+      return (
+        '<article class="meeting-card">' +
+          '<div class="meeting-card-head">' +
+            '<div>' +
+              '<button type="button" class="meeting-company-btn" data-filter-mtg-company="' + escHtml(m.customerCompany) + '" title="กรองดูเฉพาะลูกค้ารายนี้">' +
+                escHtml(m.customerCompany) +
+              '</button>' +
+              '<div style="font-size:12px;color:#627d98;margin-top:2px;">' +
+                '<span class="mono">' + escHtml(m.id) + '</span> · 📅 ' + escHtml(m.meetingDate) + ' ' + escHtml(m.meetingTime || '') +
+                (m.attendees ? ' · 👤 ' + escHtml(m.attendees) : '') +
+              '</div>' +
+            '</div>' +
+            '<div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">' +
+              meetingStatusBadge(m.status) +
+            '</div>' +
+          '</div>' +
+          '<div style="font-size:13px;font-weight:700;color:#0c2340;">' + escHtml(topicText) + '</div>' +
+          '<div>' +
+            '<div style="font-size:11.5px;font-weight:700;color:#486581;margin-bottom:5px;">' +
+              (isJa() ? '関心製品・検討商品:' : (isEn() ? 'Interested Products:' : 'สินค้าที่ลูกค้าสนใจในการประชุมนี้:')) +
+            '</div>' +
+            prodsHtml +
+          '</div>' +
+          noteBodyHtml +
+          '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-top:auto;padding-top:6px;border-top:1px solid #f1f5f9;">' +
+            '<div style="display:flex;align-items:center;gap:6px;font-size:11.5px;color:#627d98;">' +
+              '<span>✍️ ' + escHtml(m.owner || '-') + '</span>' +
+              linkedTrialBtn +
+            '</div>' +
+            '<div class="row-actions">' +
+              translateBtn +
+              editDelHtml +
+            '</div>' +
+          '</div>' +
+        '</article>'
+      );
+    }).join('');
+  }
+
+  function renderModalMeetingProducts() {
+    var wrap = $('mtg-prod-tags');
+    if (!wrap) return;
+    if (!ui.modalMeetingProducts.length) {
+      wrap.innerHTML = '<div style="font-size:12px;color:#627d98;">ยังไม่ได้เพิ่มสินค้าที่สนใจ (พิมพ์ชื่อสินค้าด้านบนแล้วกด "+ เพิ่มสินค้า")</div>';
+      return;
+    }
+    wrap.innerHTML = ui.modalMeetingProducts.map(function (p, idx) {
+      return (
+        '<span class="mtg-prod-tag">' +
+          '<span>📦 ' + escHtml(p.name) +
+          (p.category ? ' <small style="color:#475569;font-weight:500;">[' + escHtml(p.category) + ']</small>' : '') +
+          (p.note ? ' <small style="color:#0369a1;">· ' + escHtml(p.note) + '</small>' : '') +
+          '</span>' +
+          '<button type="button" data-remove-mtg-prod="' + idx + '" title="ลบออก">×</button>' +
+        '</span>'
+      );
+    }).join('');
+  }
+
+  function addProductTagFromModalInputs() {
+    var nameEl = $('mtg-prod-name');
+    var catEl = $('mtg-prod-cat');
+    var noteEl = $('mtg-prod-note');
+    if (!nameEl) return;
+    var name = nameEl.value.trim();
+    if (!name) {
+      showToast(isEn() ? 'Please enter a product name/model' : 'กรุณาพิมพ์ชื่อสินค้า / รุ่นที่ลูกค้าสนใจก่อนกดเพิ่ม', 'info');
+      nameEl.focus();
+      return;
+    }
+    ui.modalMeetingProducts.push({
+      name: name,
+      category: catEl ? catEl.value : '',
+      note: noteEl ? noteEl.value.trim() : ''
+    });
+    nameEl.value = '';
+    if (noteEl) noteEl.value = '';
+    nameEl.focus();
+    renderModalMeetingProducts();
+  }
+
+  function openMeetingModal(meetingId) {
+    if (!canEditCurrentUser()) {
+      showToast(isEn() ? 'View-only account cannot modify meeting notes' : 'บัญชีผู้ใช้งานทั่วไปไม่สามารถเพิ่ม/แก้ไขบันทึกการประชุมได้', 'error');
+      return;
+    }
+    var modal = $('meeting-modal');
+    var form = $('meeting-form');
+    if (!modal || !form) return;
+    form.reset();
+
+    var catSel = $('mtg-prod-cat');
+    if (catSel) {
+      catSel.innerHTML = Data.CATEGORIES.map(function (c) {
+        return '<option value="' + escHtml(c) + '">' + escHtml(c) + '</option>';
+      }).join('');
+    }
+    var quickWrap = $('mtg-quick-cats');
+    if (quickWrap) {
+      quickWrap.innerHTML = Data.CATEGORIES.map(function (c) {
+        return '<button type="button" class="mtg-quick-cat-btn" data-mtg-quick-cat="' + escHtml(c) + '">+ ' + escHtml(c) + '</button>';
+      }).join('');
+    }
+
+    var trialSel = $('mtg-linked-trial');
+    if (trialSel) {
+      var trials = Store.getRecords();
+      trialSel.innerHTML = '<option value="">' + (isEn() ? '-- None --' : '-- ไม่ระบุ --') + '</option>' +
+        trials.map(function (r) {
+          return '<option value="' + escHtml(r.id) + '">' + escHtml(r.id + ' · ' + r.customer + ' (' + r.productName + ')') + '</option>';
+        }).join('');
+    }
+
+    if (meetingId && typeof Store.getMeetingById === 'function') {
+      var m = Store.getMeetingById(meetingId);
+      if (!m) return;
+      $('meeting-modal-title').textContent = t('mtgModalEdit') + ' ' + m.id;
+      $('mtg-id').value = m.id;
+      $('mtg-date').value = m.meetingDate || '';
+      $('mtg-time').value = m.meetingTime || '10:00';
+      $('mtg-status').value = m.status || 'Open';
+      $('mtg-company').value = m.customerCompany || '';
+      $('mtg-attendees').value = m.attendees || '';
+      $('mtg-topic').value = m.meetingTopic || '';
+      $('mtg-topic-ja').value = m.meetingTopicJa || '';
+      $('mtg-owner').value = m.owner || '';
+      $('mtg-notes-th').value = m.notesTh || '';
+      $('mtg-notes-ja').value = m.notesJa || '';
+      $('mtg-action-th').value = m.nextActionTh || '';
+      $('mtg-action-ja').value = m.nextActionJa || '';
+      if (trialSel) trialSel.value = m.linkedTrialId || '';
+      ui.modalMeetingProducts = (m.interestedProducts || []).slice();
+      if ($('mtg-delete-btn')) $('mtg-delete-btn').classList.remove('hidden');
+    } else {
+      var user = Store.getCurrentUser();
+      $('meeting-modal-title').textContent = t('mtgModalNew');
+      $('mtg-id').value = '';
+      $('mtg-date').value = new Date().toISOString().slice(0, 10);
+      $('mtg-time').value = '10:00';
+      $('mtg-status').value = 'Open';
+      if (ui.meetingsCustomerFilter !== 'ALL') {
+        $('mtg-company').value = ui.meetingsCustomerFilter;
+      }
+      $('mtg-owner').value = user ? user.name : '';
+      ui.modalMeetingProducts = [];
+      if ($('mtg-delete-btn')) $('mtg-delete-btn').classList.add('hidden');
+    }
+
+    renderModalMeetingProducts();
+    modal.classList.remove('hidden');
+  }
+
   /* ---------- View: Audit Log ---------- */
   var ACTION_META = {
     CREATE_RECORD: { icon: '+', bg: '#ecfdf5', color: '#047857' },
@@ -929,6 +1342,10 @@
     UPDATE_VISIT: { icon: '📅', bg: '#fffbeb', color: '#b45309' },
     DELETE_VISIT: { icon: '✕', bg: '#fff1f2', color: '#be123c' },
     EXPORT_VISITS_CSV: { icon: '↓', bg: '#f1f5f9', color: '#334155' },
+    CREATE_MEETING: { icon: '📝', bg: '#e0f2fe', color: '#0284c7' },
+    UPDATE_MEETING: { icon: '📝', bg: '#fffbeb', color: '#b45309' },
+    DELETE_MEETING: { icon: '✕', bg: '#fff1f2', color: '#be123c' },
+    EXPORT_MEETINGS_CSV: { icon: '↓', bg: '#f1f5f9', color: '#334155' },
     STATUS_CHANGE: { icon: '⇄', bg: '#fffbeb', color: '#b45309' },
     ADD_NOTE: { icon: '💬', bg: '#eef2ff', color: '#4338ca' },
     ADD_IMAGE: { icon: '📷', bg: '#e0f2fe', color: '#0284c7' },
@@ -1034,42 +1451,132 @@
     }).join('');
   }
 
-  /* ---------- Cost & Time Down HTML Builder ---------- */
+  /* ---------- Cost & Time Down HTML Builder + Save Cost Explanation ---------- */
+  function buildSaveCostExplanation(rec, ct) {
+    if (!ct || !ct.hasPriceData) return '';
+    var custPrice = Number(rec.customerToolPrice || 0);
+    var ourPrice = Number(rec.ourToolPrice || 0);
+    var custLife = Number(rec.customerToolLife || 0);
+    var ourLife = Number(rec.achievedToolLife || 0);
+    var unit = rec.toolLifeUnit || 'holes';
+    var priceDiff = ourPrice - custPrice;
+    var volLabel = '';
+
+    if (ct.monthlyVolume > 0) {
+      if (ct.monthlyVolumeMode === 'new_tools') {
+        volLabel = isJa()
+          ? (formatNum(ct.monthlyVolume) + '本/月 · ' + formatNum(ct.effectiveMonthlyUnits) + ' ' + unit)
+          : (isEn()
+            ? (formatNum(ct.monthlyVolume) + ' pcs/mo · ' + formatNum(ct.effectiveMonthlyUnits) + ' ' + unit)
+            : (formatNum(ct.monthlyVolume) + ' ชิ้น/เดือน · ' + formatNum(ct.effectiveMonthlyUnits) + ' ' + unit));
+      } else if (ct.monthlyVolumeMode === 'old_tools') {
+        volLabel = isJa()
+          ? ('従来' + formatNum(ct.monthlyVolume) + '本/月相当 · ' + formatNum(ct.effectiveMonthlyUnits) + ' ' + unit)
+          : (isEn()
+            ? ('baseline ' + formatNum(ct.monthlyVolume) + ' pcs/mo · ' + formatNum(ct.effectiveMonthlyUnits) + ' ' + unit)
+            : ('จากเดิม ' + formatNum(ct.monthlyVolume) + ' ชิ้น/เดือน · ' + formatNum(ct.effectiveMonthlyUnits) + ' ' + unit));
+      } else {
+        volLabel = isJa()
+          ? (formatNum(ct.effectiveMonthlyUnits) + ' ' + unit + '/月 (約' + ct.effectiveToolPcsPerMonth + '本)')
+          : (isEn()
+            ? (formatNum(ct.effectiveMonthlyUnits) + ' ' + unit + '/mo (~' + ct.effectiveToolPcsPerMonth + ' pcs)')
+            : (formatNum(ct.effectiveMonthlyUnits) + ' ' + unit + '/เดือน (~' + ct.effectiveToolPcsPerMonth + ' ชิ้น)'));
+      }
+    }
+
+    var warn = ct.costDownPct < 0;
+    var text = '';
+    if (isJa()) {
+      if (!warn) {
+        var reasonJa = priceDiff > 0
+          ? ('単価は+' + formatNum(priceDiff) + 'バーツ高いものの、工具寿命が' + (ct.lifeDiffPct >= 0 ? '+' : '') + ct.lifeDiffPct + '%延びたため（' + formatNum(custLife) + ' → ' + formatNum(ourLife) + ' ' + unit + '）、')
+          : ('工具単価の低減と寿命向上（' + formatNum(custLife) + ' → ' + formatNum(ourLife) + ' ' + unit + '）により、');
+        text = '💡 <b>Save Cost 根拠:</b> ' + reasonJa +
+          '1' + unit + 'あたりの加工コストが ฿' + ct.custCostPerUnit.toFixed(2) + ' → <b>฿' + ct.ourCostPerUnit.toFixed(2) + '</b>（<b>-' + ct.costDownPct + '%</b>）に低減。' +
+          '1本あたり <b>฿' + formatNum(ct.moneySavedPerLife) + '</b> 削減' +
+          (ct.monthlyVolume > 0 ? '、月間 <b>฿' + formatNum(ct.moneySavedPerMonth) + '</b> 削減（' + volLabel + '）' : '。');
+      } else {
+        text = '⚠ <b>コスト試算:</b> 加工単価が ฿' + ct.custCostPerUnit.toFixed(2) + ' → ฿' + ct.ourCostPerUnit.toFixed(2) + '/' + unit + '（+' + Math.abs(ct.costDownPct) + '%）となります。条件最適化または単価見直しをご検討ください。';
+      }
+    } else if (isEn()) {
+      if (!warn) {
+        var reasonEn = priceDiff > 0
+          ? ('Although tool price is +฿' + formatNum(priceDiff) + '/pc higher, tool life increased by +' + ct.lifeDiffPct + '% (' + formatNum(custLife) + ' → ' + formatNum(ourLife) + ' ' + unit + '), reducing ')
+          : ('Lower tool price and longer tool life (' + formatNum(custLife) + ' → ' + formatNum(ourLife) + ' ' + unit + ') reduce ');
+        text = '💡 <b>Save Cost Summary:</b> ' + reasonEn +
+          'cost per ' + unit + ' from ฿' + ct.custCostPerUnit.toFixed(2) + ' to <b>฿' + ct.ourCostPerUnit.toFixed(2) + ' (-' + ct.costDownPct + '%)</b>. ' +
+          'Saves <b>฿' + formatNum(ct.moneySavedPerLife) + ' per pc</b>' +
+          (ct.monthlyVolume > 0 ? ' and <b>฿' + formatNum(ct.moneySavedPerMonth) + '/month</b> (' + volLabel + ').' : '.');
+      } else {
+        text = '⚠ <b>Cost Impact:</b> Cost per ' + unit + ' increases from ฿' + ct.custCostPerUnit.toFixed(2) + ' to ฿' + ct.ourCostPerUnit.toFixed(2) + ' (+' + Math.abs(ct.costDownPct) + '%). Review cutting parameters or pricing.';
+      }
+    } else {
+      if (!warn) {
+        var reasonTh = priceDiff > 0
+          ? ('แม้ว่าราคาทูลสูงกว่าเดิม (+฿' + formatNum(priceDiff) + '/ชิ้น) แต่อายุการใช้งานเพิ่มขึ้น +' + ct.lifeDiffPct + '% (' + formatNum(custLife) + ' → ' + formatNum(ourLife) + ' ' + unit + ') ทำให้')
+          : ('ราคาทูลคุ้มค่าขึ้นและ Tool Life ยาวขึ้น (' + formatNum(custLife) + ' → ' + formatNum(ourLife) + ' ' + unit + ') ทำให้');
+        text = '💡 <b>สรุปการ Save Cost (สำหรับบันทึกลูกค้า):</b> ' + reasonTh +
+          'ต้นทุนต่อ ' + escHtml(unit) + ' ลดลงจาก ฿' + ct.custCostPerUnit.toFixed(2) + ' เหลือ <b>฿' + ct.ourCostPerUnit.toFixed(2) + ' (Save Cost -' + ct.costDownPct + '%)</b> ' +
+          'ประหยัดได้ <b>฿' + formatNum(ct.moneySavedPerLife) + ' / ชิ้นทูล (1 Tool Life)</b>' +
+          (ct.monthlyVolume > 0 ? ' และประหยัดรวม <b>฿' + formatNum(ct.moneySavedPerMonth) + ' / เดือน</b> (คำนวณจาก ' + escHtml(volLabel) + ')' : '');
+      } else {
+        text = '⚠ <b>สรุปต้นทุน:</b> ต้นทุนต่อ ' + escHtml(unit) + ' เพิ่มขึ้นจาก ฿' + ct.custCostPerUnit.toFixed(2) + ' เป็น ฿' + ct.ourCostPerUnit.toFixed(2) + ' (+' + Math.abs(ct.costDownPct) + '%) แนะนำปรับ Cutting Condition หรือราคา';
+      }
+    }
+    return '<div class="save-cost-explain' + (warn ? ' is-warn' : '') + '">' + text + '</div>';
+  }
+
   function buildCostSummaryHtml(rec) {
     var ct = Store.getCostTimeAssessment(rec);
     var en = isEn();
+    var ja = isJa();
     var lines = [];
 
     if (ct.hasPriceData) {
       var saveCls = ct.costDownPct >= 0 ? 'cost-save' : 'cost-warn';
       var sign = ct.costDownPct >= 0 ? '-' : '+';
+      var unit = rec.toolLifeUnit || 'holes';
+      var monthlyDetail = '';
+      if (ct.monthlyVolume > 0) {
+        if (ct.monthlyVolumeMode === 'new_tools') {
+          monthlyDetail = ' (' + formatNum(ct.monthlyVolume) + ' pcs/mo · ' + formatNum(ct.effectiveMonthlyUnits) + ' ' + escHtml(unit) + ')';
+        } else if (ct.monthlyVolumeMode === 'old_tools') {
+          monthlyDetail = ' (' + (ja ? '従来' : (en ? 'old ' : 'เดิม ')) + formatNum(ct.monthlyVolume) + ' pcs/mo · ' + formatNum(ct.effectiveMonthlyUnits) + ' ' + escHtml(unit) + ')';
+        } else {
+          monthlyDetail = ' (' + formatNum(ct.effectiveMonthlyUnits) + ' ' + escHtml(unit) + '/mo)';
+        }
+      }
+
       lines.push(
         '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:6px;">' +
-          '<span>' + escHtml(t('costPerUnitLabel')) + ': <b>฿' + ct.custCostPerUnit.toFixed(2) + ' → ฿' + ct.ourCostPerUnit.toFixed(2) + '</b> / ' + escHtml(rec.toolLifeUnit || 'hole') + '</span>' +
+          '<span>' + escHtml(t('costPerUnitLabel')) + ': <b>฿' + ct.custCostPerUnit.toFixed(2) + ' → ฿' + ct.ourCostPerUnit.toFixed(2) + '</b> / ' + escHtml(unit) + '</span>' +
           '<span class="cost-pill ' + saveCls + '">Cost Down ' + sign + Math.abs(ct.costDownPct) + '%</span>' +
         '</div>' +
-        '<div style="font-size:12.5px;color:#334e68;margin-bottom:6px;">' +
+        '<div style="font-size:12.5px;color:#334e68;margin-bottom:4px;">' +
           escHtml(t('moneySavedLabel')) + ': ' +
-          '<b>฿' + formatNum(ct.moneySavedPerLife) + '</b> ' + (en ? 'per tool life' : '/ 1 อายุทูล') +
-          (ct.monthlyVolume > 0 ? ' · <b style="color:#047857;">฿' + formatNum(ct.moneySavedPerMonth) + (en ? '/month' : '/เดือน') + '</b>' : '') +
-        '</div>'
+          '<b>฿' + formatNum(ct.moneySavedPerLife) + '</b> ' + (ja ? '/ 本 (1寿命)' : (en ? 'per pc (1 tool life)' : '/ ชิ้นทูล (1 Tool Life)')) +
+          (ct.monthlyVolume > 0
+            ? ' · <b style="color:#047857;">฿' + formatNum(ct.moneySavedPerMonth) + (ja ? '/月' : (en ? '/month' : '/เดือน')) + '</b><span style="color:#627d98;font-size:11.5px;">' + monthlyDetail + '</span>'
+            : '') +
+        '</div>' +
+        buildSaveCostExplanation(rec, ct)
       );
     } else {
-      lines.push('<div style="font-size:12.5px;color:#627d98;">' + (en ? 'Enter Customer Price & Our Price + Tool Life to calculate Cost Down.' : 'กรอกราคา Tool เดิมลูกค้าและราคาของเราพร้อม Tool Life เพื่อคำนวณ Cost Down') + '</div>');
+      lines.push('<div style="font-size:12.5px;color:#627d98;">' + (ja ? '従来単価・当社単価・工具寿命を入力するとコスト削減額を自動計算します。' : (en ? 'Enter Customer Price & Our Price + Tool Life to calculate Cost Down.' : 'กรอกราคา Tool เดิมลูกค้าและราคาของเราพร้อม Tool Life เพื่อคำนวณ Cost Down')) + '</div>');
     }
 
     if (ct.hasTimeData) {
       var tSign = ct.timeDownPct >= 0 ? '-' : '+';
       lines.push(
-        '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-top:6px;">' +
+        '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-top:8px;">' +
           '<span>Cycle Time: <b>' + rec.customerCycleTimeSec + 's → ' + rec.ourCycleTimeSec + 's</b></span>' +
           '<span class="cost-pill time-save">Time Down ' + tSign + Math.abs(ct.timeDownPct) + '%</span>' +
         '</div>' +
         '<div style="font-size:12.5px;color:#334e68;margin-top:4px;">' +
           escHtml(t('timeSavedLabel')) + ': ' +
           '<b>' + ct.timeSavedPerUnitSec + 's</b>/unit · ' +
-          '<b>' + ct.timeSavedPerLifeMin + ' ' + (en ? 'min' : 'นาที') + '</b> ' + (en ? 'per tool' : '/ทูล') +
-          (ct.monthlyVolume > 0 ? ' · <b style="color:#0369a1;">' + formatNum(ct.timeSavedPerMonthMin) + (en ? ' min/mo' : ' นาที/เดือน') + '</b>' : '') +
+          '<b>' + ct.timeSavedPerLifeMin + ' ' + (ja ? '分' : (en ? 'min' : 'นาที')) + '</b> ' + (ja ? '/本' : (en ? 'per pc' : '/ชิ้นทูล')) +
+          (ct.monthlyVolume > 0 ? ' · <b style="color:#0369a1;">' + formatNum(ct.timeSavedPerMonthMin) + (ja ? ' 分/月' : (en ? ' min/mo' : ' นาที/เดือน')) + '</b>' : '') +
         '</div>'
       );
     }
@@ -1088,6 +1595,7 @@
       customerCycleTimeSec: $('rec-cust-cycle').value,
       ourCycleTimeSec: $('rec-our-cycle').value,
       monthlyVolume: $('rec-monthly-vol').value,
+      monthlyVolumeMode: $('rec-monthly-vol-mode') ? $('rec-monthly-vol-mode').value : 'new_tools',
       status: $('rec-status').value
     };
     var tl = Store.getToolLifeAssessment(fakeRec);
@@ -1149,6 +1657,9 @@
       $('rec-cust-cycle').value = rec.customerCycleTimeSec || '';
       $('rec-our-cycle').value = rec.ourCycleTimeSec || '';
       $('rec-monthly-vol').value = rec.monthlyVolume || '';
+      if ($('rec-monthly-vol-mode')) {
+        $('rec-monthly-vol-mode').value = rec.monthlyVolumeMode || ((Number(rec.monthlyVolume || 0) > 0 && Number(rec.monthlyVolume || 0) <= 50) ? 'new_tools' : 'work_units');
+      }
       $('rec-status').value = rec.status;
       $('rec-priority').value = rec.priority;
       $('rec-score').value = rec.score;
@@ -1167,6 +1678,7 @@
       $('rec-priority').value = 'Medium';
       $('rec-score').value = 80;
       $('rec-tl-unit').value = 'holes';
+      if ($('rec-monthly-vol-mode')) $('rec-monthly-vol-mode').value = 'new_tools';
       $('rec-checklist-text').value = 'ตรวจสอบขนาดรูเจาะและผิวงานตามสเปกลูกค้า\nวัดค่าการสึกหรอ Flank Wear (VB < 0.30 mm)\nตรวจสอบการคายเศษและการสะท้าน (Chatter)';
       $('rec-initial-note-group').classList.remove('hidden');
       ui.modalImages = [];
@@ -1192,6 +1704,9 @@
     $('cost-cust-cycle').value = rec.customerCycleTimeSec || '';
     $('cost-our-cycle').value = rec.ourCycleTimeSec || '';
     $('cost-monthly-vol').value = rec.monthlyVolume || '';
+    if ($('cost-monthly-vol-mode')) {
+      $('cost-monthly-vol-mode').value = rec.monthlyVolumeMode || ((Number(rec.monthlyVolume || 0) > 0 && Number(rec.monthlyVolume || 0) <= 50) ? 'new_tools' : 'work_units');
+    }
     updateCostModalLiveResult(rec);
     $('cost-modal').classList.remove('hidden');
   }
@@ -1207,7 +1722,8 @@
       ourToolPrice: $('cost-our-price').value,
       customerCycleTimeSec: $('cost-cust-cycle').value,
       ourCycleTimeSec: $('cost-our-cycle').value,
-      monthlyVolume: $('cost-monthly-vol').value
+      monthlyVolume: $('cost-monthly-vol').value,
+      monthlyVolumeMode: $('cost-monthly-vol-mode') ? $('cost-monthly-vol-mode').value : 'new_tools'
     };
     $('cost-live-result').innerHTML = buildCostSummaryHtml(previewRec);
   }
@@ -1548,11 +2064,11 @@
                   '<div style="font-size:12px;color:#486581;margin-top:3px;">' + (en ? 'Tool Price: ฿' : 'ราคาทูล: ฿') + formatNum(rec.customerToolPrice) + ' → ฿' + formatNum(rec.ourToolPrice) + '</div>' +
                 '</div>' +
                 '<div class="report-stat-box" style="background:#ecfdf5;border-color:#a7f3d0;">' +
-                  '<span>' + (en ? 'Cost Down (%)' : 'ลดต้นทุนได้ (%)') + '</span>' +
+                  '<span>' + (isJa() ? 'コストダウン (%)' : (en ? 'Cost Down (%)' : 'ลดต้นทุนได้ (%)')) + '</span>' +
                   '<strong style="color:#047857;">' + (ct.costDownPct >= 0 ? '-' : '+') + Math.abs(ct.costDownPct) + '%</strong>' +
                   '<div style="font-size:12px;color:#047857;margin-top:3px;">' +
-                    (en ? 'Save ฿' : 'ประหยัด ฿') + formatNum(ct.moneySavedPerLife) + (en ? '/tool' : '/ทูล') +
-                    (ct.monthlyVolume > 0 ? ' · ฿' + formatNum(ct.moneySavedPerMonth) + (en ? '/mo' : '/เดือน') : '') +
+                    (isJa() ? '削減 ฿' : (en ? 'Save ฿' : 'ประหยัด ฿')) + formatNum(ct.moneySavedPerLife) + '/pc' +
+                    (ct.monthlyVolume > 0 ? ' · ฿' + formatNum(ct.moneySavedPerMonth) + (isJa() ? '/月' : (en ? '/mo' : '/เดือน')) : '') +
                   '</div>' +
                 '</div>'
               : '') +
@@ -1562,11 +2078,12 @@
                   '<strong style="color:#0369a1;">' + (ct.timeDownPct >= 0 ? '-' : '+') + Math.abs(ct.timeDownPct) + '%</strong>' +
                   '<div style="font-size:12px;color:#0369a1;margin-top:3px;">' +
                     rec.customerCycleTimeSec + 's → ' + rec.ourCycleTimeSec + 's (' +
-                    (ct.monthlyVolume > 0 ? formatNum(ct.timeSavedPerMonthMin) + (en ? ' min/mo' : ' นาที/เดือน') : ct.timeSavedPerLifeMin + (en ? ' min/tool' : ' นาที/ทูล')) + ')' +
+                    (ct.monthlyVolume > 0 ? formatNum(ct.timeSavedPerMonthMin) + (en ? ' min/mo' : ' นาที/เดือน') : ct.timeSavedPerLifeMin + (en ? ' min/pc' : ' นาที/ชิ้น')) + ')' +
                   '</div>' +
                 '</div>'
               : '') +
           '</div>' +
+          (ct.hasPriceData ? buildSaveCostExplanation(rec, ct) : '') +
         '</div>';
     }
 
@@ -1689,8 +2206,20 @@
   function bindEvents() {
     document.querySelectorAll('.lang-btn[data-set-lang]').forEach(function (btn) {
       btn.addEventListener('click', function () {
-        I18n.setLang(btn.getAttribute('data-set-lang'));
+        var nextLang = btn.getAttribute('data-set-lang');
+        I18n.setLang(nextLang);
+        if (nextLang === 'ja') ui.meetingsNoteLang = 'ja';
+        else if (nextLang === 'th') ui.meetingsNoteLang = 'th';
         applyLanguage();
+      });
+    });
+
+    document.querySelectorAll('[data-mtg-lang]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        ui.meetingsNoteLang = btn.getAttribute('data-mtg-lang') || 'th';
+        if (typeof Store.getMeetings === 'function') {
+          renderMeetingsView(Store.getMeetings());
+        }
       });
     });
 
@@ -1794,6 +2323,7 @@
         closeModal('record-modal');
         closeModal('cost-modal');
         closeModal('visit-modal');
+        closeModal('meeting-modal');
         closeModal('report-modal');
         closeModal('user-modal');
         closeDrawer();
@@ -1892,7 +2422,7 @@
 
     [
       'rec-cust-toollife', 'rec-ach-toollife', 'rec-tl-unit', 'rec-status',
-      'rec-cust-price', 'rec-our-price', 'rec-cust-cycle', 'rec-our-cycle', 'rec-monthly-vol'
+      'rec-cust-price', 'rec-our-price', 'rec-cust-cycle', 'rec-our-cycle', 'rec-monthly-vol', 'rec-monthly-vol-mode'
     ].forEach(function (id) {
       var el = $(id);
       if (el) {
@@ -1901,10 +2431,11 @@
       }
     });
 
-    ['cost-cust-price', 'cost-our-price', 'cost-cust-cycle', 'cost-our-cycle', 'cost-monthly-vol'].forEach(function (id) {
+    ['cost-cust-price', 'cost-our-price', 'cost-cust-cycle', 'cost-our-cycle', 'cost-monthly-vol', 'cost-monthly-vol-mode'].forEach(function (id) {
       var el = $(id);
       if (el) {
         el.addEventListener('input', function () { updateCostModalLiveResult(null); });
+        el.addEventListener('change', function () { updateCostModalLiveResult(null); });
       }
     });
 
@@ -1917,7 +2448,8 @@
             ourToolPrice: $('cost-our-price').value,
             customerCycleTimeSec: $('cost-cust-cycle').value,
             ourCycleTimeSec: $('cost-our-cycle').value,
-            monthlyVolume: $('cost-monthly-vol').value
+            monthlyVolume: $('cost-monthly-vol').value,
+            monthlyVolumeMode: $('cost-monthly-vol-mode') ? $('cost-monthly-vol-mode').value : 'new_tools'
           });
           closeModal('cost-modal');
           showToast(isEn() ? 'Cost & Time Down saved' : 'บันทึกการคำนวณ Cost & Time Down แล้ว', 'success');
@@ -1990,6 +2522,7 @@
         customerCycleTimeSec: $('rec-cust-cycle').value,
         ourCycleTimeSec: $('rec-our-cycle').value,
         monthlyVolume: $('rec-monthly-vol').value,
+        monthlyVolumeMode: $('rec-monthly-vol-mode') ? $('rec-monthly-vol-mode').value : 'new_tools',
         status: $('rec-status').value,
         priority: $('rec-priority').value,
         score: $('rec-score').value,
@@ -2044,6 +2577,184 @@
             closeModal('visit-modal');
             if (ui.drawerVisitId === vid) closeDrawer();
             showToast((isEn() ? 'Deleted visit ' : 'ลบนัดหมาย ') + vid, 'info');
+            renderCurrentView();
+          } catch (err) {
+            showToast(err.message, 'error');
+          }
+        }
+      });
+    }
+
+    /* Meeting Notes Events */
+    if ($('new-meeting-btn')) {
+      $('new-meeting-btn').addEventListener('click', function () {
+        openMeetingModal(null);
+      });
+    }
+    if ($('meetings-customer-filter')) {
+      $('meetings-customer-filter').addEventListener('change', function (e) {
+        ui.meetingsCustomerFilter = e.target.value;
+        renderMeetingsView(Store.getMeetings());
+      });
+    }
+    if ($('meetings-status-filter')) {
+      $('meetings-status-filter').addEventListener('change', function (e) {
+        ui.meetingsStatusFilter = e.target.value;
+        renderMeetingsView(Store.getMeetings());
+      });
+    }
+    if ($('meetings-search')) {
+      $('meetings-search').addEventListener('input', function (e) {
+        ui.meetingsSearch = e.target.value;
+        renderMeetingsView(Store.getMeetings());
+      });
+    }
+    if ($('export-meetings-csv-btn')) {
+      $('export-meetings-csv-btn').addEventListener('click', function () {
+        try {
+          var csv = Store.exportMeetingsCsv();
+          triggerDownload('active-philosophy-meeting-notes-' + new Date().toISOString().slice(0, 10) + '.csv', csv, 'text/csv;charset=utf-8;');
+          showToast(isEn() ? 'Meeting Notes CSV exported' : 'ส่งออกบันทึกการประชุม CSV เรียบร้อย', 'success');
+        } catch (err) {
+          showToast(err.message, 'error');
+        }
+      });
+    }
+    if ($('mtg-add-prod-btn')) {
+      $('mtg-add-prod-btn').addEventListener('click', addProductTagFromModalInputs);
+    }
+    ['mtg-prod-name', 'mtg-prod-note'].forEach(function (inpId) {
+      var el = $(inpId);
+      if (el) {
+        el.addEventListener('keydown', function (e) {
+          if (e.key === 'Enter') {
+            e.preventDefault();
+            addProductTagFromModalInputs();
+          }
+        });
+      }
+    });
+    if ($('mtg-auto-translate-btn')) {
+      $('mtg-auto-translate-btn').addEventListener('click', function () {
+        var btn = $('mtg-auto-translate-btn');
+        var topicTh = $('mtg-topic').value.trim();
+        var notesTh = $('mtg-notes-th').value.trim();
+        var actionTh = $('mtg-action-th').value.trim();
+        if (!topicTh && !notesTh && !actionTh) {
+          showToast('กรุณากรอกเนื้อหาภาษาไทยก่อนกดแปลภาษาครับ', 'info');
+          return;
+        }
+        btn.disabled = true;
+        btn.textContent = '⏳ กำลังแปลเป็นญี่ปุ่น...';
+        Promise.all([
+          translateThaiToJapanese(topicTh),
+          translateThaiToJapanese(notesTh),
+          translateThaiToJapanese(actionTh)
+        ]).then(function (results) {
+          btn.disabled = false;
+          btn.textContent = '🇯🇵 แปลไทย → ญี่ปุ่นอัตโนมัติ';
+          if (results[0].text) $('mtg-topic-ja').value = results[0].text;
+          if (results[1].text) $('mtg-notes-ja').value = results[1].text;
+          if (results[2].text) $('mtg-action-ja').value = results[2].text;
+          var usedGlossary = results.some(function (r) { return r.mode === 'glossary'; });
+          showToast(
+            usedGlossary
+              ? 'แปลเป็นญี่ปุ่นด้วยพจนานุกรมออฟไลน์เบื้องต้น (ตรวจแก้เพิ่มเติมได้)'
+              : 'แปลภาษาไทย → ญี่ปุ่นเรียบร้อยครับ (日本語へ翻訳完了)',
+            'success'
+          );
+        });
+      });
+    }
+    if ($('mtg-translate-all-btn')) {
+      $('mtg-translate-all-btn').addEventListener('click', function () {
+        if (!canEditCurrentUser()) {
+          ui.meetingsNoteLang = 'ja';
+          renderMeetingsView(Store.getMeetings());
+          showToast('สลับมุมมองเป็นภาษาญี่ปุ่น (日本語) แล้วครับ', 'info');
+          return;
+        }
+        var btn = $('mtg-translate-all-btn');
+        var list = Store.getMeetings().filter(function (m) {
+          return (!m.notesJa && m.notesTh) || (!m.meetingTopicJa && m.meetingTopic);
+        });
+        if (!list.length) {
+          ui.meetingsNoteLang = 'dual';
+          renderMeetingsView(Store.getMeetings());
+          showToast('ทุกโน้ตมีคำแปลญี่ปุ่นครบแล้ว · แสดงแบบ TH+JP คู่กัน', 'success');
+          return;
+        }
+        btn.disabled = true;
+        Promise.all(list.map(function (m) {
+          return Promise.all([
+            m.meetingTopic && !m.meetingTopicJa ? translateThaiToJapanese(m.meetingTopic) : Promise.resolve({ text: m.meetingTopicJa || '' }),
+            m.notesTh && !m.notesJa ? translateThaiToJapanese(m.notesTh) : Promise.resolve({ text: m.notesJa || '' }),
+            m.nextActionTh && !m.nextActionJa ? translateThaiToJapanese(m.nextActionTh) : Promise.resolve({ text: m.nextActionJa || '' })
+          ]).then(function (res) {
+            Store.updateMeeting(m.id, {
+              meetingTopicJa: res[0].text,
+              notesJa: res[1].text,
+              nextActionJa: res[2].text
+            });
+          });
+        })).then(function () {
+          btn.disabled = false;
+          ui.meetingsNoteLang = 'dual';
+          renderMeetingsView(Store.getMeetings());
+          showToast('แปลโน้ตภาษาไทย → ญี่ปุ่นครบ ' + list.length + ' รายการแล้วครับ', 'success');
+        }).catch(function (err) {
+          btn.disabled = false;
+          showToast(err.message, 'error');
+        });
+      });
+    }
+    if ($('meeting-form')) {
+      $('meeting-form').addEventListener('submit', function (e) {
+        e.preventDefault();
+        if ($('mtg-prod-name') && $('mtg-prod-name').value.trim()) {
+          addProductTagFromModalInputs();
+        }
+        var id = $('mtg-id').value;
+        var payload = {
+          meetingDate: $('mtg-date').value,
+          meetingTime: $('mtg-time').value,
+          status: $('mtg-status').value,
+          customerCompany: $('mtg-company').value,
+          attendees: $('mtg-attendees').value,
+          meetingTopic: $('mtg-topic').value,
+          meetingTopicJa: $('mtg-topic-ja').value,
+          owner: $('mtg-owner').value,
+          interestedProducts: ui.modalMeetingProducts,
+          notesTh: $('mtg-notes-th').value,
+          notesJa: $('mtg-notes-ja').value,
+          nextActionTh: $('mtg-action-th').value,
+          nextActionJa: $('mtg-action-ja').value,
+          linkedTrialId: $('mtg-linked-trial') ? $('mtg-linked-trial').value : ''
+        };
+        try {
+          if (id) {
+            Store.updateMeeting(id, payload);
+            showToast((isEn() ? 'Updated meeting ' : 'อัปเดตบันทึกการประชุม ') + id, 'success');
+          } else {
+            var created = Store.createMeeting(payload);
+            showToast((isEn() ? 'Saved meeting ' : 'บันทึกการประชุม ') + created.id, 'success');
+          }
+          closeModal('meeting-modal');
+          renderCurrentView();
+        } catch (err) {
+          showToast(err.message, 'error');
+        }
+      });
+    }
+    if ($('mtg-delete-btn')) {
+      $('mtg-delete-btn').addEventListener('click', function () {
+        var mid = $('mtg-id').value;
+        if (!mid) return;
+        if (window.confirm((isEn() ? 'Delete meeting note ' : 'ยืนยันลบบันทึกการประชุม ') + mid + '?')) {
+          try {
+            Store.deleteMeeting(mid);
+            closeModal('meeting-modal');
+            showToast((isEn() ? 'Deleted meeting ' : 'ลบบันทึกการประชุม ') + mid, 'info');
             renderCurrentView();
           } catch (err) {
             showToast(err.message, 'error');
@@ -2205,6 +2916,99 @@
             showToast(err.message, 'error');
           }
         }
+        return;
+      }
+
+      var quickCatBtn = e.target.closest('[data-mtg-quick-cat]');
+      if (quickCatBtn) {
+        var catVal = quickCatBtn.getAttribute('data-mtg-quick-cat');
+        if ($('mtg-prod-cat')) $('mtg-prod-cat').value = catVal;
+        if ($('mtg-prod-name')) {
+          if (!$('mtg-prod-name').value.trim()) $('mtg-prod-name').value = catVal + ' ';
+          $('mtg-prod-name').focus();
+        }
+        return;
+      }
+
+      var rmMtgProdBtn = e.target.closest('[data-remove-mtg-prod]');
+      if (rmMtgProdBtn) {
+        var pIdx = parseInt(rmMtgProdBtn.getAttribute('data-remove-mtg-prod'), 10);
+        if (!isNaN(pIdx)) {
+          ui.modalMeetingProducts.splice(pIdx, 1);
+          renderModalMeetingProducts();
+        }
+        return;
+      }
+
+      var filterMtgCoBtn = e.target.closest('[data-filter-mtg-company]');
+      if (filterMtgCoBtn) {
+        ui.meetingsCustomerFilter = filterMtgCoBtn.getAttribute('data-filter-mtg-company') || 'ALL';
+        if ($('meetings-customer-filter')) $('meetings-customer-filter').value = ui.meetingsCustomerFilter;
+        renderMeetingsView(Store.getMeetings());
+        return;
+      }
+
+      var clearCustBtn = e.target.closest('#mtg-clear-cust-btn');
+      if (clearCustBtn) {
+        ui.meetingsCustomerFilter = 'ALL';
+        if ($('meetings-customer-filter')) $('meetings-customer-filter').value = 'ALL';
+        renderMeetingsView(Store.getMeetings());
+        return;
+      }
+
+      var filterMtgProdBtn = e.target.closest('[data-mtg-filter-prod]');
+      if (filterMtgProdBtn) {
+        ui.meetingsSearch = filterMtgProdBtn.getAttribute('data-mtg-filter-prod') || '';
+        if ($('meetings-search')) $('meetings-search').value = ui.meetingsSearch;
+        renderMeetingsView(Store.getMeetings());
+        return;
+      }
+
+      var editMtgBtn = e.target.closest('[data-edit-meeting]');
+      if (editMtgBtn) {
+        openMeetingModal(editMtgBtn.getAttribute('data-edit-meeting'));
+        return;
+      }
+
+      var delMtgBtn = e.target.closest('[data-delete-meeting]');
+      if (delMtgBtn) {
+        var mid = delMtgBtn.getAttribute('data-delete-meeting');
+        if (window.confirm((isEn() ? 'Delete meeting note ' : 'ยืนยันลบบันทึกการประชุม ') + mid + '?')) {
+          try {
+            Store.deleteMeeting(mid);
+            showToast((isEn() ? 'Deleted meeting ' : 'ลบบันทึกการประชุม ') + mid, 'info');
+            renderCurrentView();
+          } catch (err) {
+            showToast(err.message, 'error');
+          }
+        }
+        return;
+      }
+
+      var transMtgBtn = e.target.closest('[data-translate-meeting]');
+      if (transMtgBtn) {
+        var tMid = transMtgBtn.getAttribute('data-translate-meeting');
+        var mtg = Store.getMeetingById(tMid);
+        if (!mtg) return;
+        transMtgBtn.disabled = true;
+        transMtgBtn.textContent = '⏳...';
+        Promise.all([
+          translateThaiToJapanese(mtg.meetingTopic || ''),
+          translateThaiToJapanese(mtg.notesTh || ''),
+          translateThaiToJapanese(mtg.nextActionTh || '')
+        ]).then(function (res) {
+          Store.updateMeeting(tMid, {
+            meetingTopicJa: res[0].text,
+            notesJa: res[1].text,
+            nextActionJa: res[2].text
+          });
+          if (ui.meetingsNoteLang === 'th') ui.meetingsNoteLang = 'dual';
+          renderMeetingsView(Store.getMeetings());
+          showToast('แปลเป็นภาษาญี่ปุ่นเรียบร้อยครับ (日本語翻訳完了)', 'success');
+        }).catch(function (err) {
+          transMtgBtn.disabled = false;
+          showToast(err.message, 'error');
+        });
         return;
       }
 

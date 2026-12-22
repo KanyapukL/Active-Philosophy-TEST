@@ -85,9 +85,22 @@
       request('/rest/v1/qa_visits?select=id,data&order=updated_at.desc'),
       request('/rest/v1/qa_audit_logs?select=id,data&order=timestamp.desc&limit=250')
     ]).then(function (results) {
+      var visitRows = results[1] || [];
+      var visits = [];
+      var meetings = [];
+      visitRows.forEach(function (row) {
+        var item = row && row.data;
+        if (!item) return;
+        if (item.recordKind === 'meeting' || String(row.id || '').indexOf('MTG-') === 0) {
+          meetings.push(item);
+        } else {
+          visits.push(item);
+        }
+      });
       return {
         records: (results[0] || []).map(function (row) { return row.data; }),
-        visits: (results[1] || []).map(function (row) { return row.data; }),
+        visits: visits,
+        meetings: meetings,
         auditLogs: (results[2] || []).map(function (row) { return row.data; })
       };
     });
@@ -137,6 +150,29 @@
     });
   }
 
+  function upsertMeeting(meeting) {
+    var payload = Object.assign({}, meeting, { recordKind: 'meeting' });
+    return request('/rest/v1/qa_visits?on_conflict=id', {
+      method: 'POST',
+      headers: { 'Prefer': 'resolution=merge-duplicates,return=minimal' },
+      body: {
+        id: meeting.id,
+        visit_date: meeting.meetingDate || '',
+        customer_company: meeting.customerCompany || '',
+        contact_name: meeting.attendees || '',
+        status: meeting.status || 'Open',
+        data: payload,
+        updated_at: meeting.updatedAt || new Date().toISOString()
+      }
+    });
+  }
+
+  function deleteMeeting(id) {
+    return request('/rest/v1/qa_visits?id=eq.' + encodeURIComponent(id), {
+      method: 'DELETE'
+    });
+  }
+
   function clearBusinessTables() {
     return Promise.all([
       request('/rest/v1/qa_records?id=not.is.null', { method: 'DELETE' }),
@@ -165,6 +201,7 @@
     var tasks = [];
     (seedState.records || []).forEach(function (r) { tasks.push(upsertRecord(r)); });
     (seedState.visits || []).forEach(function (v) { tasks.push(upsertVisit(v)); });
+    (seedState.meetings || []).forEach(function (m) { tasks.push(upsertMeeting(m)); });
     (seedState.auditLogs || []).forEach(function (l) { tasks.push(insertAuditLog(l)); });
     return Promise.all(tasks);
   }
@@ -181,6 +218,8 @@
     deleteRecord: deleteRecord,
     upsertVisit: upsertVisit,
     deleteVisit: deleteVisit,
+    upsertMeeting: upsertMeeting,
+    deleteMeeting: deleteMeeting,
     clearBusinessTables: clearBusinessTables,
     insertAuditLog: insertAuditLog,
     seedCollectionIfNeeded: seedCollectionIfNeeded

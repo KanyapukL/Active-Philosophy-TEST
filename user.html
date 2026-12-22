@@ -15,6 +15,7 @@
         <div class="lang-switch">
           <button type="button" class="lang-btn" data-set-lang="th">TH</button>
           <button type="button" class="lang-btn" data-set-lang="en">EN</button>
+          <button type="button" class="lang-btn" data-set-lang="ja">JP</button>
         </div>
       </div>
 
@@ -72,6 +73,10 @@
           <span data-i18n="navCalendar">ปฏิทิน &amp; นัดหมายลูกค้า</span>
           <span id="nav-visits-count" class="nav-badge">0</span>
         </button>
+        <button type="button" class="nav-item" data-view="meetings">
+          <span data-i18n="navMeetings">บันทึกการประชุม &amp; สินค้าสนใจ</span>
+          <span id="nav-meetings-count" class="nav-badge">0</span>
+        </button>
       </nav>
 
       <div class="sidebar-footer">
@@ -104,6 +109,7 @@
           <div class="lang-switch">
             <button type="button" class="lang-btn" data-set-lang="th">TH</button>
             <button type="button" class="lang-btn" data-set-lang="en">EN</button>
+            <button type="button" class="lang-btn" data-set-lang="ja">JP</button>
           </div>
           <button type="button" id="sync-cloud-btn" class="btn btn-soft btn-sm">🔄 ซิงก์</button>
           <button type="button" id="export-csv-btn" class="btn btn-secondary btn-sm" data-i18n="exportCsv">Export CSV</button>
@@ -268,6 +274,42 @@
             </div>
           </div>
         </section>
+        <!-- VIEW: CUSTOMER MEETING NOTES & PRODUCT INTERESTS -->
+        <section id="view-meetings" class="view-section hidden">
+          <div class="card" style="margin-bottom:16px;">
+            <div class="toolbar" style="gap:12px;">
+              <div>
+                <strong data-i18n="pageMeetingsTitle">บันทึกการประชุม &amp; สินค้าที่ลูกค้าสนใจ (Meeting Notes)</strong>
+                <div class="card-subtitle" data-i18n="pageMeetingsSub">จดบันทึกการประชุมแยกตามลูกค้า เก็บรายการสินค้าใหม่ที่ลูกค้าสนใจ พร้อมปุ่มแปลภาษาไทย → ญี่ปุ่นสำหรับหัวหน้า</div>
+              </div>
+              <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+                <div class="lang-switch" title="เลือกภาษาที่แสดงเนื้อหาบันทึกการประชุม">
+                  <button type="button" class="lang-btn active" data-mtg-lang="th" data-i18n="mtgLangTh">🇹🇭 ไทย</button>
+                  <button type="button" class="lang-btn" data-mtg-lang="ja" data-i18n="mtgLangJa">🇯🇵 日本語 (หัวหน้า)</button>
+                  <button type="button" class="lang-btn" data-mtg-lang="dual" data-i18n="mtgLangDual">🇹🇭+🇯🇵 คู่กัน</button>
+                </div>
+                <button type="button" id="mtg-translate-all-btn" class="btn btn-soft btn-sm" data-i18n="mtgTranslateAllBtn">🇯🇵 แปลโน้ตไทย → ญี่ปุ่นทั้งหมด</button>
+                <button type="button" id="export-meetings-csv-btn" class="btn btn-secondary btn-sm" data-i18n="mtgExportCsv">Export Meeting CSV</button>
+                <button type="button" id="new-meeting-btn" class="btn btn-primary btn-sm hidden" data-i18n="mtgNewBtn">+ จดบันทึกการประชุม</button>
+              </div>
+            </div>
+
+            <div class="toolbar" style="border-top:1px solid var(--border-color);padding-top:12px;">
+              <div class="toolbar-controls" style="width:100%;">
+                <select id="meetings-customer-filter" class="form-control" style="width:auto;min-width:220px;max-width:280px;"></select>
+                <select id="meetings-status-filter" class="form-control" style="width:auto;"></select>
+                <div class="search-input-wrap" style="flex:1;min-width:220px;">
+                  <span class="search-icon">🔍</span>
+                  <input id="meetings-search" class="form-control" type="text" data-i18n-ph="mtgSearchPh" placeholder="ค้นหาบริษัทลูกค้า, หัวข้อ, สินค้าที่สนใจ, ผู้เข้าร่วม, เนื้อหาประชุม..." />
+                </div>
+              </div>
+            </div>
+
+            <div id="meetings-customer-summary" class="meeting-summary-strip hidden"></div>
+          </div>
+
+          <div id="meetings-list" class="meetings-grid"></div>
+        </section>
       </main>
     </div>
   </div>
@@ -360,10 +402,18 @@
           </div>
           <div class="cost-box" style="margin-bottom:14px;">
             <div style="font-weight:700;font-size:13px;color:#0369a1;margin-bottom:10px;">💰 ข้อมูลราคาและเวลา</div>
-            <div class="form-row" style="grid-template-columns: repeat(3, minmax(0, 1fr));">
-              <div class="form-group"><label for="rec-cust-price">ราคาเดิมลูกค้า</label><input id="rec-cust-price" class="form-control" type="number" min="0" step="any" /></div>
-              <div class="form-group"><label for="rec-our-price">ราคาของเรา</label><input id="rec-our-price" class="form-control" type="number" min="0" step="any" /></div>
-              <div class="form-group"><label for="rec-monthly-vol">ปริมาณ/เดือน</label><input id="rec-monthly-vol" class="form-control" type="number" min="0" step="any" /></div>
+            <div class="form-row" style="grid-template-columns: repeat(4, minmax(0, 1fr));">
+              <div class="form-group"><label for="rec-cust-price">ราคาเดิมลูกค้า (บาท/ชิ้น)</label><input id="rec-cust-price" class="form-control" type="number" min="0" step="any" placeholder="เช่น 2200" /></div>
+              <div class="form-group"><label for="rec-our-price">ราคาของเรา (บาท/ชิ้น)</label><input id="rec-our-price" class="form-control" type="number" min="0" step="any" placeholder="เช่น 2720" /></div>
+              <div class="form-group"><label for="rec-monthly-vol">ปริมาณ/เดือน</label><input id="rec-monthly-vol" class="form-control" type="number" min="0" step="any" placeholder="เช่น 5" /></div>
+              <div class="form-group">
+                <label for="rec-monthly-vol-mode">หน่วยปริมาณ/เดือน</label>
+                <select id="rec-monthly-vol-mode" class="form-control">
+                  <option value="new_tools">ชิ้นทูลใหม่/เดือน (pcs)</option>
+                  <option value="old_tools">ชิ้นทูลเดิม/เดือน (pcs)</option>
+                  <option value="work_units">จำนวนผลิต/เดือน (holes/pcs)</option>
+                </select>
+              </div>
             </div>
             <div class="form-row">
               <div class="form-group"><label for="rec-cust-cycle">Cycle Time เดิม (วิ)</label><input id="rec-cust-cycle" class="form-control" type="number" min="0" step="any" /></div>
@@ -439,7 +489,17 @@
             <div class="form-group"><label for="cost-cust-cycle">เวลาเดิมลูกค้า (วินาที)</label><input id="cost-cust-cycle" class="form-control" type="number" min="0" step="any" /></div>
             <div class="form-group"><label for="cost-our-cycle">เวลาของเรา (วินาที)</label><input id="cost-our-cycle" class="form-control" type="number" min="0" step="any" /></div>
           </div>
-          <div class="form-group"><label for="cost-monthly-vol">ปริมาณงานต่อเดือน</label><input id="cost-monthly-vol" class="form-control" type="number" min="0" step="any" /></div>
+          <div class="form-row">
+            <div class="form-group"><label for="cost-monthly-vol">ปริมาณ/เดือน</label><input id="cost-monthly-vol" class="form-control" type="number" min="0" step="any" placeholder="เช่น 5" /></div>
+            <div class="form-group">
+              <label for="cost-monthly-vol-mode">หน่วยปริมาณ/เดือน</label>
+              <select id="cost-monthly-vol-mode" class="form-control">
+                <option value="new_tools">ชิ้นทูลใหม่/เดือน (pcs)</option>
+                <option value="old_tools">ชิ้นทูลเดิม/เดือน (pcs)</option>
+                <option value="work_units">จำนวนผลิต/เดือน (holes/pcs)</option>
+              </select>
+            </div>
+          </div>
           <div id="cost-live-result" class="cost-box"></div>
         </div>
         <div class="modal-footer">
@@ -527,6 +587,124 @@
         <div class="modal-footer">
           <button type="button" id="vst-delete-btn" class="btn btn-danger hidden" style="margin-right:auto;">🗑 ลบนัดหมายนี้</button>
           <button type="button" class="btn btn-secondary" data-close-modal="visit-modal" data-i18n="cancelBtn">ยกเลิก</button>
+          <button type="submit" class="btn btn-primary" data-i18n="saveBtn">บันทึกข้อมูล</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ==================== MEETING NOTE MODAL (STAFF ONLY) ==================== -->
+  <div id="meeting-modal" class="modal-backdrop hidden">
+    <div class="modal-panel" style="max-width:760px;">
+      <div class="modal-header">
+        <h3 id="meeting-modal-title">จดบันทึกการประชุมลูกค้า (Meeting Note)</h3>
+        <button type="button" class="btn btn-ghost btn-icon" data-close-modal="meeting-modal">✕</button>
+      </div>
+      <form id="meeting-form">
+        <div class="modal-body">
+          <input type="hidden" id="mtg-id" />
+          <div class="form-row" style="grid-template-columns: 1fr 120px 1fr;">
+            <div class="form-group">
+              <label for="mtg-date">วันที่ประชุม (Date) *</label>
+              <input id="mtg-date" class="form-control" type="date" required />
+            </div>
+            <div class="form-group">
+              <label for="mtg-time">เวลา (Time)</label>
+              <input id="mtg-time" class="form-control" type="time" value="10:00" />
+            </div>
+            <div class="form-group">
+              <label for="mtg-status">สถานะติดตาม (Status)</label>
+              <select id="mtg-status" class="form-control">
+                <option value="Open">ติดตามต่อ (Open)</option>
+                <option value="Quoted">เสนอราคาแล้ว (Quoted)</option>
+                <option value="Trial">นัดส่งตัวอย่าง / เทส (Trial)</option>
+                <option value="Closed">ปิดดีล / เสร็จสิ้น (Closed)</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="form-row">
+            <div class="form-group">
+              <label for="mtg-company">ชื่อบริษัทลูกค้า (Customer) *</label>
+              <input id="mtg-company" class="form-control" type="text" list="customer-datalist" placeholder="เช่น Thai Summit Autoparts Co., Ltd." required />
+            </div>
+            <div class="form-group">
+              <label for="mtg-attendees">ผู้เข้าร่วมประชุม (Attendees)</label>
+              <input id="mtg-attendees" class="form-control" type="text" placeholder="เช่น คุณสมชาย (Prod. Mgr), ฝ่ายจัดซื้อ" />
+            </div>
+          </div>
+
+          <div class="form-row">
+            <div class="form-group">
+              <label for="mtg-topic">หัวข้อการประชุม (Topic - TH/EN)</label>
+              <input id="mtg-topic" class="form-control" type="text" placeholder="เช่น ประชุมนำเสนอทูลใหม่ &amp; ลด Cost งานเจาะ SUS304" />
+            </div>
+            <div class="form-group">
+              <label for="mtg-owner">ผู้บันทึก / ผู้รับผิดชอบ (Owner)</label>
+              <input id="mtg-owner" class="form-control" type="text" />
+            </div>
+          </div>
+
+          <div class="cost-box" style="margin-bottom:14px;">
+            <div style="font-weight:700;font-size:13px;color:#0369a1;margin-bottom:6px;">📦 สินค้าที่ลูกค้าสนใจในการ Meeting ครั้งนี้ (Trading Product Interests)</div>
+            <div style="font-size:11.5px;color:#486581;margin-bottom:8px;">คลิกเลือกหมวดด่วน หรือพิมพ์ชื่อรุ่น/แบรนด์/สินค้าแล้วกด "+ เพิ่มสินค้า" (ใส่ได้หลายรายการ)</div>
+            <div id="mtg-quick-cats" class="mtg-quick-cats"></div>
+            <div class="form-row" style="grid-template-columns: 1.4fr 1fr 1fr auto; gap:8px; align-items:end; margin-top:8px;">
+              <div class="form-group" style="margin-bottom:0;">
+                <label for="mtg-prod-name">ชื่อสินค้า / รุ่น / แบรนด์</label>
+                <input id="mtg-prod-name" class="form-control" type="text" placeholder="เช่น OSG Drill 8D / Tungaloy Insert" />
+              </div>
+              <div class="form-group" style="margin-bottom:0;">
+                <label for="mtg-prod-cat">หมวดหมู่สินค้า</label>
+                <select id="mtg-prod-cat" class="form-control"></select>
+              </div>
+              <div class="form-group" style="margin-bottom:0;">
+                <label for="mtg-prod-note">สเปก / หมายเหตุสั้น</label>
+                <input id="mtg-prod-note" class="form-control" type="text" placeholder="เช่น Ø8.5mm ขอราคา" />
+              </div>
+              <button type="button" id="mtg-add-prod-btn" class="btn btn-primary btn-sm">+ เพิ่มสินค้า</button>
+            </div>
+            <div id="mtg-prod-tags" class="mtg-prod-tags"></div>
+          </div>
+
+          <div class="form-group">
+            <label for="mtg-notes-th">บันทึกการประชุม (ภาษาไทย) *</label>
+            <textarea id="mtg-notes-th" class="form-control" style="min-height:84px;" placeholder="จดรายละเอียดที่คุยกับลูกค้า ปัญหาหน้างาน เงื่อนไขราคา หรือของใหม่ที่ลูกค้าสอบถาม..." required></textarea>
+          </div>
+
+          <div class="form-row">
+            <div class="form-group">
+              <label for="mtg-action-th">สิ่งที่ต้องทำต่อ (Next Action - TH)</label>
+              <input id="mtg-action-th" class="form-control" type="text" placeholder="เช่น ส่งใบเสนอราคาภายในวันศุกร์ / นัดส่ง Sample" />
+            </div>
+            <div class="form-group">
+              <label for="mtg-linked-trial">เชื่อมโยงกับผลทดสอบ QA (ถ้ามี)</label>
+              <select id="mtg-linked-trial" class="form-control"></select>
+            </div>
+          </div>
+
+          <div class="mtg-ja-box">
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:8px;">
+              <strong style="font-size:13px;color:#0c2340;">🇯🇵 ฉบับภาษาญี่ปุ่นสำหรับหัวหน้า (Japanese Summary for Boss)</strong>
+              <button type="button" id="mtg-auto-translate-btn" class="btn btn-soft btn-sm">🇯🇵 แปลไทย → ญี่ปุ่นอัตโนมัติ</button>
+            </div>
+            <div class="form-group" style="margin-bottom:8px;">
+              <label for="mtg-topic-ja">หัวข้อประชุม (日本語 Topic)</label>
+              <input id="mtg-topic-ja" class="form-control" type="text" placeholder="日本語タイトル (กดปุ่มแปลอัตโนมัติหรือพิมพ์เองได้)" />
+            </div>
+            <div class="form-group" style="margin-bottom:8px;">
+              <label for="mtg-notes-ja">บันทึกการประชุม (日本語メモ)</label>
+              <textarea id="mtg-notes-ja" class="form-control" style="min-height:74px;" placeholder="กดปุ่ม 'แปลไทย → ญี่ปุ่นอัตโนมัติ' เพื่อสร้างคำแปลภาษาญี่ปุ่นทันที"></textarea>
+            </div>
+            <div class="form-group" style="margin-bottom:0;">
+              <label for="mtg-action-ja">แผนติดตามต่อ (次のアクション)</label>
+              <input id="mtg-action-ja" class="form-control" type="text" placeholder="次のアクション (日本語)" />
+            </div>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" id="mtg-delete-btn" class="btn btn-danger hidden" style="margin-right:auto;">🗑 ลบบันทึกนี้</button>
+          <button type="button" class="btn btn-secondary" data-close-modal="meeting-modal" data-i18n="cancelBtn">ยกเลิก</button>
           <button type="submit" class="btn btn-primary" data-i18n="saveBtn">บันทึกข้อมูล</button>
         </div>
       </form>

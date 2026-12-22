@@ -1127,6 +1127,84 @@
     };
   }
 
+  function getVisitAnalytics(yearMonthOverride) {
+    var now = new Date();
+    var targetYear = yearMonthOverride ? String(yearMonthOverride).slice(0, 4) : String(now.getFullYear());
+    var targetMonth = yearMonthOverride && String(yearMonthOverride).length >= 7
+      ? String(yearMonthOverride).slice(0, 7)
+      : (targetYear + '-' + String(now.getMonth() + 1).padStart(2, '0'));
+
+    var monthMap = {};
+    for (var m = 1; m <= 12; m++) {
+      var mk = targetYear + '-' + String(m).padStart(2, '0');
+      monthMap[mk] = { monthKey: mk, initialCount: 0, followUpCount: 0, total: 0 };
+    }
+
+    var thisMonthCount = 0;
+    var thisYearCount = 0;
+    var custMap = {};
+
+    function recordEvent(dateStr, customer, kind) {
+      var d = String(dateStr || '').trim();
+      if (!d || d.length < 7) return;
+      var ym = d.slice(0, 7);
+      var y = d.slice(0, 4);
+      var co = String(customer || '-').trim() || '-';
+
+      if (y === targetYear) {
+        thisYearCount++;
+        if (monthMap[ym]) {
+          if (kind === 'followup') monthMap[ym].followUpCount++;
+          else monthMap[ym].initialCount++;
+          monthMap[ym].total++;
+        }
+      }
+      if (ym === targetMonth) {
+        thisMonthCount++;
+        if (!custMap[co]) {
+          custMap[co] = { customer: co, count: 0, initialCount: 0, followUpCount: 0, dates: [] };
+        }
+        custMap[co].count++;
+        if (kind === 'followup') custMap[co].followUpCount++;
+        else custMap[co].initialCount++;
+        if (custMap[co].dates.indexOf(d) === -1) custMap[co].dates.push(d);
+      }
+    }
+
+    (state.meetings || []).forEach(function (mtg) {
+      recordEvent(mtg.meetingDate, mtg.customerCompany, 'initial');
+      (mtg.followUps || []).forEach(function (fu) {
+        recordEvent(fu.date, mtg.customerCompany, 'followup');
+      });
+    });
+
+    (state.visits || []).forEach(function (v) {
+      if (v.status === 'Cancelled') return;
+      recordEvent(v.visitDate, v.customerCompany, 'initial');
+    });
+
+    var thisMonthCustomers = Object.keys(custMap).map(function (k) {
+      custMap[k].dates.sort();
+      return custMap[k];
+    }).sort(function (a, b) {
+      return b.count - a.count || a.customer.localeCompare(b.customer);
+    });
+
+    var monthlySeries = Object.keys(monthMap).sort().map(function (k) {
+      return monthMap[k];
+    });
+
+    return {
+      thisMonthKey: targetMonth,
+      thisYearKey: targetYear,
+      thisMonthCount: thisMonthCount,
+      thisYearCount: thisYearCount,
+      thisMonthCustomerCount: thisMonthCustomers.length,
+      thisMonthCustomers: thisMonthCustomers,
+      monthlySeries: monthlySeries
+    };
+  }
+
   function escapeCsvCell(val) {
     var s = String(val === null || val === undefined ? '' : val);
     if (/[",\n\r]/.test(s)) {
@@ -1882,6 +1960,7 @@
     deleteUser: deleteUser,
     getAuditLogs: getAuditLogs,
     getAnalytics: getAnalytics,
+    getVisitAnalytics: getVisitAnalytics,
     exportCsv: exportCsv,
     exportJson: exportJson,
     importJson: importJson,

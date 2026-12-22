@@ -2,8 +2,14 @@
 <html lang="th">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Active Philosophy (Thailand) Co., Ltd. — QA Pulse Cutting Tools</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="QA Pulse" />
+  <meta name="theme-color" content="#0a0a0a" />
+  <link rel="apple-touch-icon" sizes="180x180" href="assets/apple-touch-icon.png" />
+  <link rel="manifest" href="manifest.webmanifest" />
+  <title>Active Philosophy (Thailand) Co., Ltd. — QA Pulse Cutting Tools (Admin)</title>
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body data-portal="admin">
@@ -69,12 +75,8 @@
           <span data-i18n="navRecords">รายการทดสอบ Drill / Tool</span>
           <span id="nav-records-count" class="nav-badge">0</span>
         </button>
-        <button type="button" class="nav-item" data-view="calendar">
-          <span data-i18n="navCalendar">ปฏิทิน &amp; นัดหมายลูกค้า</span>
-          <span id="nav-visits-count" class="nav-badge">0</span>
-        </button>
         <button type="button" class="nav-item" data-view="meetings">
-          <span data-i18n="navMeetings">บันทึกการประชุม &amp; สินค้าสนใจ</span>
+          <span data-i18n="navMeetings">เข้าพบลูกค้า &amp; บันทึกการประชุม</span>
           <span id="nav-meetings-count" class="nav-badge">0</span>
         </button>
         <button type="button" id="nav-audit-btn" class="nav-item" data-view="audit">
@@ -83,7 +85,7 @@
         <button type="button" id="nav-users-btn" class="nav-item hidden" data-view="users">
           <span data-i18n="navUsers">จัดการผู้ใช้งาน</span>
         </button>
-        <a href="user.html" class="nav-item" style="margin-top:auto;font-size:12.5px;color:#0369a1;" data-i18n="openUserPortal">
+        <a href="user.html" class="nav-item" style="margin-top:auto;font-size:12.5px;" data-i18n="openUserPortal">
           ไปหน้าสำหรับผู้ใช้งานทั่วไป (User Portal) →
         </a>
       </nav>
@@ -128,7 +130,7 @@
             <input id="import-json-input" type="file" accept=".json,application/json" class="hidden" />
           </label>
           <button type="button" id="reset-demo-btn" class="btn btn-ghost btn-sm hidden" data-i18n="resetData">รีเซ็ตข้อมูล</button>
-          <button type="button" id="clear-data-btn" class="btn btn-ghost btn-sm hidden" style="color:#be123c;" data-i18n="clearDataBtn">🧹 ล้างข้อมูลตัวอย่าง</button>
+          <button type="button" id="clear-data-btn" class="btn btn-ghost btn-sm hidden" style="color:#111111;" data-i18n="clearDataBtn">🧹 ล้างข้อมูลตัวอย่าง</button>
           <button type="button" id="new-record-btn" class="btn btn-primary btn-sm" data-i18n="newRecord">+ บันทึกผลทดสอบ</button>
         </div>
       </header>
@@ -179,6 +181,20 @@
                 </div>
               </div>
               <div class="card-body" id="chart-defects"></div>
+            </div>
+          </div>
+
+          <div class="card" style="margin-bottom:20px;">
+            <div class="card-header">
+              <div>
+                <h3 class="card-title" data-i18n="dashVisitsTitle">สรุปการเข้าพบลูกค้าเดือนนี้ (Factory Visits &amp; Follow-ups)</h3>
+                <div class="card-subtitle" data-i18n="dashVisitsSub">นับรวมทุกครั้งที่เข้าพบครั้งแรกและ Follow-up ที่โรงงานในเดือนนี้</div>
+              </div>
+              <button type="button" id="go-meetings-btn" class="btn btn-secondary btn-sm" data-i18n="viewAll">ดูทั้งหมด →</button>
+            </div>
+            <div class="card-body">
+              <div id="dashboard-visits-summary"></div>
+              <div id="chart-dashboard-visits" style="margin-top:12px;"></div>
             </div>
           </div>
 
@@ -241,58 +257,21 @@
           </div>
         </section>
 
-        <!-- VIEW: CALENDAR & CUSTOMER VISIT DATABASE -->
-        <section id="view-calendar" class="view-section hidden">
-          <div class="card" style="margin-bottom:20px;">
-            <div class="card-header calendar-header-bar">
-              <div class="calendar-nav">
-                <button type="button" id="cal-prev-btn" class="btn btn-secondary btn-sm">◀</button>
-                <div id="cal-month-label" class="calendar-month-title">-</div>
-                <button type="button" id="cal-next-btn" class="btn btn-secondary btn-sm">▶</button>
-                <button type="button" id="cal-today-btn" class="btn btn-soft btn-sm" data-i18n="calTodayBtn">เดือนนี้</button>
-              </div>
-              <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
-                <button type="button" id="export-visits-csv-btn" class="btn btn-secondary btn-sm" data-i18n="calExportVisits">Export Visits CSV</button>
-                <button type="button" id="cal-new-visit-btn" class="btn btn-primary btn-sm" data-i18n="calNewVisit">+ นัดหมายเข้าพบลูกค้า</button>
-              </div>
-            </div>
-            <div id="calendar-grid" class="calendar-grid"></div>
-          </div>
-
-          <div class="card">
-            <div class="toolbar">
-              <div>
-                <strong data-i18n="calDbTitle">ฐานข้อมูลการเข้าพบลูกค้า (Customer Visit Database)</strong>
-                <div class="card-subtitle" data-i18n="calDbSub">เก็บประวัติชื่อ-ตำแหน่งผู้ติดต่อ, ลักษณะธุรกิจ และสินค้าที่ลูกค้าสนใจ</div>
-              </div>
-              <div class="toolbar-controls">
-                <div class="search-input-wrap">
-                  <span class="search-icon">🔍</span>
-                  <input id="visits-search" class="form-control" type="text" data-i18n-ph="calSearchPh" placeholder="ค้นหาบริษัท, ชื่อผู้ติดต่อ, ตำแหน่ง, ธุรกิจ, สิ่งที่สนใจ..." />
-                </div>
-                <select id="visits-status-filter" class="form-control" style="width:auto;"></select>
-              </div>
-            </div>
-            <div class="table-wrap">
-              <table>
-                <thead>
-                  <tr>
-                    <th data-i18n="colVisitDateTime">วัน-เวลานัด (Date &amp; Time)</th>
-                    <th data-i18n="colVisitCompanyContact">บริษัทลูกค้า &amp; ผู้ติดต่อ / ตำแหน่ง</th>
-                    <th data-i18n="colVisitBusiness">ลักษณะธุรกิจ / งานผลิต (Business)</th>
-                    <th data-i18n="colVisitInterest">สิ่งที่ลูกค้าสนใจ (Interest)</th>
-                    <th data-i18n="colVisitStatusOwner">สถานะ &amp; ผู้รับผิดชอบ (Status &amp; Owner)</th>
-                    <th data-i18n="colActions">จัดการ</th>
-                  </tr>
-                </thead>
-                <tbody id="visits-tbody"></tbody>
-              </table>
-            </div>
-          </div>
-        </section>
-
         <!-- VIEW: CUSTOMER MEETING NOTES & PRODUCT INTERESTS -->
         <section id="view-meetings" class="view-section hidden">
+          <div id="meetings-visit-chart-card" class="card" style="margin-bottom:16px;">
+            <div class="card-header">
+              <div>
+                <h3 class="card-title" data-i18n="mtgVisitsChartTitle">กราฟสรุปการ Visit ลูกค้ารายเดือนและรวมทั้งปี</h3>
+                <div class="card-subtitle" data-i18n="dashVisitsSub">นับรวมทุกครั้งที่เข้าพบครั้งแรกและ Follow-up ที่โรงงาน</div>
+              </div>
+            </div>
+            <div class="card-body">
+              <div id="meetings-visits-summary"></div>
+              <div id="chart-meetings-visits" style="margin-top:10px;"></div>
+            </div>
+          </div>
+
           <div class="card" style="margin-bottom:16px;">
             <div class="toolbar" style="gap:12px;">
               <div>
@@ -491,7 +470,7 @@
 
           <!-- Cost & Time Down Inputs inside Modal -->
           <div class="cost-box" style="margin-bottom:14px;">
-            <div style="font-weight:700;font-size:13px;color:#0369a1;margin-bottom:10px;" data-i18n="lblCostBoxHead">💰 ข้อมูลราคาและเวลา (คำนวณ Cost Down &amp; Time Down อัตโนมัติ)</div>
+            <div style="font-weight:700;font-size:13px;color:#111111;margin-bottom:10px;" data-i18n="lblCostBoxHead">💰 ข้อมูลราคาและเวลา (คำนวณ Cost Down &amp; Time Down อัตโนมัติ)</div>
             <div class="form-row" style="grid-template-columns: repeat(4, minmax(0, 1fr));">
               <div class="form-group" style="margin-bottom:8px;">
                 <label for="rec-cust-price" data-i18n="lblCustPrice">ราคาเดิมลูกค้า (บาท/ชิ้น · Customer Price)</label>
@@ -524,7 +503,7 @@
                 <input id="rec-our-cycle" class="form-control" type="number" min="0" step="any" placeholder="เช่น 5.2" />
               </div>
             </div>
-            <div id="rec-cost-preview" style="font-size:12.5px;color:#0c2340;margin-top:6px;"></div>
+            <div id="rec-cost-preview" style="font-size:12.5px;color:#111111;margin-top:6px;"></div>
           </div>
 
           <div class="form-row">
@@ -562,7 +541,7 @@
           <div class="form-group">
             <label data-i18n="lblRecPhotos">รูปภาพประกอบการทดสอบ (Inspection Photos)</label>
             <label class="upload-dropzone" for="rec-images-input">
-              <div style="font-weight:600;color:#0284c7;" data-i18n="lblRecPhotosDrop">📷 คลิกเพื่อเลือกรูปภาพ (Click to upload PNG / JPG)</div>
+              <div style="font-weight:600;color:#111111;" data-i18n="lblRecPhotosDrop">📷 คลิกเพื่อเลือกรูปภาพ (Click to upload PNG / JPG)</div>
               <div style="font-size:11.5px;color:#627d98;margin-top:2px;" data-i18n="lblRecPhotosHint">ระบบจะย่อขนาดอัตโนมัติเพื่อบันทึกในเครื่องได้อย่างรวดเร็ว</div>
               <input id="rec-images-input" type="file" accept="image/*" multiple class="hidden" />
             </label>
@@ -598,7 +577,7 @@
       <form id="cost-form">
         <div class="modal-body">
           <input type="hidden" id="cost-rec-id" />
-          <div id="cost-rec-summary" style="font-weight:700;margin-bottom:12px;color:#0369a1;">-</div>
+          <div id="cost-rec-summary" style="font-weight:700;margin-bottom:12px;color:#111111;">-</div>
 
           <div class="form-row">
             <div class="form-group">
@@ -694,95 +673,6 @@
     </div>
   </div>
 
-  <!-- ==================== CUSTOMER VISIT MODAL ==================== -->
-  <div id="visit-modal" class="modal-backdrop hidden">
-    <div class="modal-panel" style="max-width:680px;">
-      <div class="modal-header">
-        <h3 id="visit-modal-title">เพิ่มนัดหมาย &amp; ข้อมูลเข้าพบลูกค้า</h3>
-        <button type="button" class="btn btn-ghost btn-icon" data-close-modal="visit-modal">✕</button>
-      </div>
-      <form id="visit-form">
-        <div class="modal-body">
-          <input type="hidden" id="vst-id" />
-          <div class="form-row">
-            <div class="form-group">
-              <label for="vst-date" data-i18n="lblVstDate">วันที่นัดหมาย (Visit Date) *</label>
-              <input id="vst-date" class="form-control" type="date" required />
-            </div>
-            <div class="form-group">
-              <label for="vst-time" data-i18n="lblVstTime">เวลานัด (Time) *</label>
-              <input id="vst-time" class="form-control" type="time" value="10:00" required />
-            </div>
-          </div>
-
-          <div class="form-row">
-            <div class="form-group">
-              <label for="vst-company" data-i18n="lblVstCompany">ชื่อบริษัทลูกค้า (Customer Company) *</label>
-              <input id="vst-company" class="form-control" type="text" list="customer-datalist" data-i18n-ph="phRecCustomer" placeholder="เช่น Thai Summit Autoparts Co., Ltd." required />
-            </div>
-            <div class="form-group">
-              <label for="vst-status" data-i18n="lblVstStatus">สถานะนัดหมาย (Visit Status)</label>
-              <select id="vst-status" class="form-control">
-                <option value="Scheduled">Scheduled</option>
-                <option value="Completed">Completed</option>
-                <option value="Follow-up">Follow-up</option>
-                <option value="Cancelled">Cancelled</option>
-              </select>
-            </div>
-          </div>
-
-          <div class="form-row">
-            <div class="form-group">
-              <label for="vst-contact-name" data-i18n="lblVstContactName">ชื่อผู้ติดต่อ (Contact Name) *</label>
-              <input id="vst-contact-name" class="form-control" type="text" data-i18n-ph="phVstContactName" placeholder="เช่น คุณสมชาย รัตนากร" required />
-            </div>
-            <div class="form-group">
-              <label for="vst-contact-pos" data-i18n="lblVstContactPos">ตำแหน่ง (Position / Title)</label>
-              <input id="vst-contact-pos" class="form-control" type="text" data-i18n-ph="phVstContactPos" placeholder="เช่น Production Manager / Head of Tooling" />
-            </div>
-          </div>
-
-          <div class="form-row">
-            <div class="form-group">
-              <label for="vst-contact-phone" data-i18n="lblVstContactPhone">เบอร์โทร / ช่องทางติดต่อ (Phone / Contact)</label>
-              <input id="vst-contact-phone" class="form-control" type="text" data-i18n-ph="phVstContactPhone" placeholder="เช่น 081-456-7890" />
-            </div>
-            <div class="form-group">
-              <label for="vst-assigned" data-i18n="lblVstAssigned">ผู้รับผิดชอบเข้าพบ (Assigned To)</label>
-              <input id="vst-assigned" class="form-control" type="text" />
-            </div>
-          </div>
-
-          <div class="form-group">
-            <label for="vst-business" data-i18n="lblVstBusiness">ลูกค้าทำอะไร / ชิ้นงานที่ผลิต (What Customer Manufactures) *</label>
-            <textarea id="vst-business" class="form-control" style="min-height:58px;" data-i18n-ph="phVstBusiness" placeholder="เช่น ผลิตชิ้นส่วนยานยนต์ ปั๊มขึ้นรูปและกลึง CNC เหล็ก S45C / SUS304" required></textarea>
-          </div>
-
-          <div class="form-group">
-            <label for="vst-interested" data-i18n="lblVstInterested">ลูกค้าสนใจอะไร / ปัญหาที่ต้องการแก้ (Interested In) *</label>
-            <textarea id="vst-interested" class="form-control" style="min-height:58px;" data-i18n-ph="phVstInterested" placeholder="เช่น สนใจ Solid Carbide Drill 8D สำหรับ SUS304 และลด Cost Down 20%" required></textarea>
-          </div>
-
-          <div class="form-row">
-            <div class="form-group">
-              <label for="vst-linked-trial" data-i18n="lblVstLinkedTrial">เชื่อมโยงกับผลทดสอบ QA (Linked QA Trial)</label>
-              <select id="vst-linked-trial" class="form-control"></select>
-            </div>
-            <div class="form-group">
-              <label for="vst-notes" data-i18n="lblVstNotes">หมายเหตุ / แผนติดตามต่อ (Notes)</label>
-              <input id="vst-notes" class="form-control" type="text" data-i18n-ph="phVstNotes" placeholder="เช่น นัดส่งตัวอย่างเทสหน้าเครื่องสัปดาห์หน้า" />
-            </div>
-          </div>
-        </div>
-        <div class="modal-footer">
-          <button type="button" id="vst-delete-btn" class="btn btn-danger hidden" style="margin-right:auto;" data-i18n="btnVstDelete">🗑 ลบนัดหมายนี้</button>
-          <button type="button" class="btn btn-secondary" data-close-modal="visit-modal" data-i18n="cancelBtn">ยกเลิก</button>
-          <button type="submit" class="btn btn-primary" data-i18n="saveBtn">บันทึกข้อมูล</button>
-        </div>
-      </form>
-    </div>
-  </div>
-
   <!-- ==================== MEETING NOTE MODAL ==================== -->
   <div id="meeting-modal" class="modal-backdrop hidden">
     <div class="modal-panel" style="max-width:800px;">
@@ -837,7 +727,7 @@
 
           <!-- Multi-product Interest Builder -->
           <div class="cost-box" style="margin-bottom:14px;">
-            <div style="font-weight:700;font-size:13px;color:#0369a1;margin-bottom:6px;" data-i18n="lblMtgProdSection">📦 สินค้าที่ลูกค้าสนใจในการ Meeting ครั้งนี้ (Trading Product Interests)</div>
+            <div style="font-weight:700;font-size:13px;color:#111111;margin-bottom:6px;" data-i18n="lblMtgProdSection">📦 สินค้าที่ลูกค้าสนใจในการ Meeting ครั้งนี้ (Trading Product Interests)</div>
             <div style="font-size:11.5px;color:#486581;margin-bottom:8px;" data-i18n="lblMtgProdHint">คลิกหมวดด่วน หรือพิมพ์ชื่อรุ่น/แบรนด์/สินค้าแล้วกด "+ เพิ่มสินค้า" (ใส่ได้หลายรายการ)</div>
             <div id="mtg-quick-cats" class="mtg-quick-cats"></div>
             <div class="form-row" style="grid-template-columns: 1.4fr 1fr 1fr auto; gap:8px; align-items:end; margin-top:8px;">
@@ -859,14 +749,17 @@
           </div>
 
           <div class="form-group">
-            <label for="mtg-notes-th" data-i18n="lblMtgNotesTh">บันทึกการประชุม — ภาษาไทย (Meeting Notes - TH)</label>
-            <textarea id="mtg-notes-th" class="form-control" style="min-height:80px;" data-i18n-ph="phMtgNotesTh" placeholder="จดรายละเอียดที่คุยกับลูกค้า ปัญหาหน้างาน Condition ที่ลูกค้าแจ้ง หรือสินค้าใหม่ที่สนใจ..."></textarea>
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:4px;">
+              <label for="mtg-notes-th" data-i18n="lblMtgNotesAny" style="margin:0;">บันทึกการประชุม — พิมพ์ได้ทุกภาษา (TH / EN / JP Auto-Detect) *</label>
+              <span id="mtg-detected-lang-badge" class="detect-lang-pill">Auto-Detect</span>
+            </div>
+            <textarea id="mtg-notes-th" class="form-control" style="min-height:84px;" data-i18n-ph="phMtgNotesAny" placeholder="พิมพ์บันทึกเป็นภาษาไทย อังกฤษ หรือญี่ปุ่นได้เลย ระบบจะตรวจจับภาษาอัตโนมัติ..."></textarea>
           </div>
 
           <div class="form-row">
             <div class="form-group">
-              <label for="mtg-action-th" data-i18n="lblMtgActionTh">แผนติดตามต่อ — ภาษาไทย (Next Action - TH)</label>
-              <input id="mtg-action-th" class="form-control" type="text" data-i18n-ph="phMtgActionTh" placeholder="เช่น ส่งใบเสนอราคาภายในวันศุกร์ / นัดส่ง Sample" />
+              <label for="mtg-action-th" data-i18n="lblMtgActionAny">แผนติดตามต่อ — พิมพ์ได้ทุกภาษา (Next Action)</label>
+              <input id="mtg-action-th" class="form-control" type="text" data-i18n-ph="phMtgActionTh" placeholder="เช่น ส่งใบเสนอราคา / Send quotation / 見積提出" />
             </div>
             <div class="form-group">
               <label for="mtg-linked-trial" data-i18n="lblMtgLinkedTrial">เชื่อมโยงผลทดสอบ QA (Linked Trial)</label>
@@ -874,11 +767,20 @@
             </div>
           </div>
 
-          <!-- Trilingual Translation Panel (TH <-> EN <-> JP) -->
+          <!-- Flexible Translation Panel (Detect source -> Translate to selected EN / TH / JP / All) -->
           <div class="mtg-ja-box">
             <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:10px;">
-              <strong style="font-size:13px;color:#0c2340;" data-i18n="lblMtgTransBox">🌐 ฉบับแปล 3 ภาษา (TH / EN / JP สำหรับทีมและหัวหน้าญี่ปุ่น)</strong>
-              <button type="button" id="mtg-auto-translate-btn" class="btn btn-soft btn-sm" data-i18n="btnMtgAutoTranslate3">🌐 แปลอัตโนมัติ 3 ภาษา (TH ↔ EN ↔ JP)</button>
+              <strong style="font-size:13px;" data-i18n="lblMtgTransBox">🌐 ฉบับแปล 3 ภาษา (TH / EN / JP)</strong>
+              <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+                <span style="font-size:12px;font-weight:600;" data-i18n="lblTargetTranslate">เลือกภาษาที่ต้องการแปล:</span>
+                <select id="mtg-target-lang" class="form-control" style="width:auto;padding:4px 8px;font-size:12px;">
+                  <option value="en" data-i18n="optTargetEn">🇬🇧 English (อังกฤษ)</option>
+                  <option value="th" data-i18n="optTargetTh">🇹🇭 Thai (ไทย)</option>
+                  <option value="ja" data-i18n="optTargetJa">🇯🇵 Japanese (ญี่ปุ่น)</option>
+                  <option value="all" data-i18n="optTargetAll" selected>🌐 ทั้ง 3 ภาษา (TH / EN / JP)</option>
+                </select>
+                <button type="button" id="mtg-auto-translate-btn" class="btn btn-primary btn-sm" data-i18n="btnTranslateSelected">🌐 แปลเป็นภาษาที่เลือก</button>
+              </div>
             </div>
             <div class="mtg-dual-grid">
               <div>
@@ -910,6 +812,10 @@
                 </div>
               </div>
             </div>
+            <div class="form-group" style="margin-top:8px;margin-bottom:0;">
+              <label for="mtg-notes-th-alt">บันทึกการประชุม — ภาษาไทย (Thai Notes)</label>
+              <textarea id="mtg-notes-th-alt" class="form-control" style="min-height:56px;" placeholder="คำแปลภาษาไทย (กรณีต้นฉบับพิมพ์เป็น EN หรือ JP)..."></textarea>
+            </div>
           </div>
         </div>
         <div class="modal-footer">
@@ -932,7 +838,7 @@
       <form id="followup-form">
         <div class="modal-body">
           <input type="hidden" id="fu-meeting-id" />
-          <div id="fu-meeting-summary" style="font-weight:700;color:#0369a1;margin-bottom:12px;">-</div>
+          <div id="fu-meeting-summary" style="font-weight:700;color:#111111;margin-bottom:12px;">-</div>
 
           <div class="form-row" style="grid-template-columns: 1fr 120px 1fr;">
             <div class="form-group">
@@ -960,18 +866,30 @@
           </div>
 
           <div class="form-group">
-            <label for="fu-notes-th" data-i18n="lblFuNotesTh">บันทึกสิ่งที่คุยในวันนี้ — ไทย (Notes TH)</label>
-            <textarea id="fu-notes-th" class="form-control" style="min-height:74px;" data-i18n-ph="phMtgNotesTh" placeholder="จดผลการติดตามงานวันนี้..."></textarea>
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:4px;">
+              <label for="fu-notes-th" data-i18n="lblFuNotesAny" style="margin:0;">บันทึกสิ่งที่คุยในวันนี้ — พิมพ์ได้ทุกภาษา (TH / EN / JP) *</label>
+              <span id="fu-detected-lang-badge" class="detect-lang-pill">Auto-Detect</span>
+            </div>
+            <textarea id="fu-notes-th" class="form-control" style="min-height:74px;" data-i18n-ph="phMtgNotesAny" placeholder="พิมพ์บันทึกเป็นภาษาไทย อังกฤษ หรือญี่ปุ่นได้เลย..."></textarea>
           </div>
           <div class="form-group">
-            <label for="fu-action-th" data-i18n="lblFuActionTh">สิ่งที่ต้องทำต่อ (Next Action TH)</label>
+            <label for="fu-action-th" data-i18n="lblFuActionAny">สิ่งที่ต้องทำต่อ (Next Action)</label>
             <input id="fu-action-th" class="form-control" type="text" data-i18n-ph="phMtgActionTh" placeholder="เช่น นัดเทสหน้าเครื่องรอบ 2" />
           </div>
 
           <div class="mtg-ja-box">
             <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:8px;">
-              <strong style="font-size:13px;color:#0c2340;" data-i18n="lblMtgTransBox">🌐 ฉบับแปล 3 ภาษา (TH / EN / JP)</strong>
-              <button type="button" id="fu-auto-translate-btn" class="btn btn-soft btn-sm" data-i18n="btnMtgAutoTranslate3">🌐 แปลอัตโนมัติ 3 ภาษา (TH ↔ EN ↔ JP)</button>
+              <strong style="font-size:13px;" data-i18n="lblMtgTransBox">🌐 ฉบับแปล 3 ภาษา (TH / EN / JP)</strong>
+              <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+                <span style="font-size:12px;font-weight:600;" data-i18n="lblTargetTranslate">เลือกภาษาที่ต้องการแปล:</span>
+                <select id="fu-target-lang" class="form-control" style="width:auto;padding:4px 8px;font-size:12px;">
+                  <option value="en" data-i18n="optTargetEn">🇬🇧 English (อังกฤษ)</option>
+                  <option value="th" data-i18n="optTargetTh">🇹🇭 Thai (ไทย)</option>
+                  <option value="ja" data-i18n="optTargetJa">🇯🇵 Japanese (ญี่ปุ่น)</option>
+                  <option value="all" data-i18n="optTargetAll" selected>🌐 ทั้ง 3 ภาษา (TH / EN / JP)</option>
+                </select>
+                <button type="button" id="fu-auto-translate-btn" class="btn btn-primary btn-sm" data-i18n="btnTranslateSelected">🌐 แปลเป็นภาษาที่เลือก</button>
+              </div>
             </div>
             <div class="mtg-dual-grid">
               <div>
@@ -994,6 +912,10 @@
                   <input id="fu-action-ja" class="form-control" type="text" />
                 </div>
               </div>
+            </div>
+            <div class="form-group" style="margin-top:8px;margin-bottom:0;">
+              <label for="fu-notes-th-alt">บันทึก — ภาษาไทย (Thai Notes)</label>
+              <textarea id="fu-notes-th-alt" class="form-control" style="min-height:54px;"></textarea>
             </div>
           </div>
         </div>

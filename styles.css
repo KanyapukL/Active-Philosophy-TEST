@@ -1,56 +1,56 @@
 /* ==========================================================================
    QA Pulse — Active Philosophy (Thailand) Co., Ltd.
-   Light Sky-Blue Corporate Design System
+   Monochrome Black & White Design System
    ========================================================================== */
 
 :root {
-  --bg-app: #f0f7ff;
+  --bg-app: #f5f5f5;
   --bg-surface: #ffffff;
-  --bg-subtle: #f5faff;
-  --bg-muted: #e0f2fe;
+  --bg-subtle: #fafafa;
+  --bg-muted: #e5e5e5;
 
-  --text-primary: #0c2340;
-  --text-secondary: #334e68;
-  --text-muted: #627d98;
+  --text-primary: #0a0a0a;
+  --text-secondary: #333333;
+  --text-muted: #6e6e6e;
 
-  --border-color: #dbeafe;
-  --border-strong: #bae6fd;
+  --border-color: #e2e2e2;
+  --border-strong: #c4c4c4;
 
-  --brand-primary: #0284c7;
-  --brand-primary-hover: #0369a1;
-  --brand-soft: #e0f2fe;
+  --brand-primary: #111111;
+  --brand-primary-hover: #000000;
+  --brand-soft: #efefef;
 
-  --pass-text: #047857;
-  --pass-bg: #ecfdf5;
-  --pass-border: #a7f3d0;
-  --pass-solid: #10b981;
+  --pass-text: #ffffff;
+  --pass-bg: #111111;
+  --pass-border: #111111;
+  --pass-solid: #111111;
 
-  --fail-text: #be123c;
-  --fail-bg: #fff1f2;
-  --fail-border: #fecdd3;
-  --fail-solid: #f43f5e;
+  --fail-text: #111111;
+  --fail-bg: #f5f5f5;
+  --fail-border: #525252;
+  --fail-solid: #737373;
 
-  --progress-text: #0369a1;
-  --progress-bg: #e0f2fe;
-  --progress-border: #7dd3fc;
-  --progress-solid: #0ea5e9;
+  --progress-text: #262626;
+  --progress-bg: #efefef;
+  --progress-border: #a3a3a3;
+  --progress-solid: #525252;
 
-  --retest-text: #b45309;
-  --retest-bg: #fffbeb;
-  --retest-border: #fde68a;
-  --retest-solid: #f59e0b;
+  --retest-text: #262626;
+  --retest-bg: #f5f5f5;
+  --retest-border: #8c8c8c;
+  --retest-solid: #a3a3a3;
 
-  --pending-text: #475569;
-  --pending-bg: #f1f5f9;
-  --pending-border: #cbd5e1;
-  --pending-solid: #94a3b8;
+  --pending-text: #525252;
+  --pending-bg: #f7f7f7;
+  --pending-border: #d4d4d4;
+  --pending-solid: #d4d4d4;
 
-  --sidebar-bg: linear-gradient(180deg, #e0f2fe 0%, #eff6ff 60%, #f8fbff 100%);
-  --sidebar-text: #1e3a5f;
+  --sidebar-bg: #ffffff;
+  --sidebar-text: #111111;
 
-  --shadow-sm: 0 1px 3px rgba(2, 132, 199, 0.06);
-  --shadow-md: 0 6px 18px rgba(2, 132, 199, 0.10);
-  --shadow-lg: 0 18px 42px rgba(12, 74, 110, 0.16);
+  --shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.06);
+  --shadow-md: 0 6px 18px rgba(0, 0, 0, 0.09);
+  --shadow-lg: 0 18px 42px rgba(0, 0, 0, 0.18);
 
   --radius-sm: 8px;
   --radius-md: 12px;
@@ -67,7 +67,7 @@ html, body {
   margin: 0;
   padding: 0;
   font-family: var(--font-sans);
-  background: linear-gradient(160deg, #eaf4ff 0%, #f5faff 55%, #ffffff 100%);
+  background: #f5f5f5;
   color: var(--text-primary);
   font-size: 14px;
   line-height: 1.5;
@@ -2076,5 +2076,274 @@ tbody tr:hover {
 @media (max-width: 900px) {
   .mtg-tri-grid {
     grid-template-columns: 1fr;
+  }
+}
+
+/* ==========================================================================
+   Monochrome Black & White Override + iOS Safe Area + Visit Summary Styles
+   ========================================================================== */
+.topbar {
+  padding-top: max(13px, env(safe-area-inset-top));
+}
+
+.sidebar {
+  border-right: 1px solid #d4d4d4 !important;
+  padding-top: max(0px, env(safe-area-inset-top));
+}
+
+.login-screen {
+  background: radial-gradient(circle at 20% 15%, #ffffff 0%, #f0f0f0 55%, #e4e4e4 100%) !important;
+  padding-top: max(20px, env(safe-area-inset-top));
+  padding-bottom: max(20px, env(safe-area-inset-bottom));
+}
+
+.login-card,
+.company-pill,
+.company-banner {
+  border-color: #d4d4d4 !important;
+  color: #111111 !important;
+}
+
+.company-pill,
+.company-banner {
+  background: #f3f3f3 !important;
+}
+
+.brand-logo,
+.user-avatar,
+.btn-primary {
+  background: #111111 !important;
+  color: #ffffff !important;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.18) !important;
+}
+
+.btn-primary:hover:not(:disabled) {
+  background: #000000 !important;
+}
+
+.btn-secondary:hover:not(:disabled),
+.btn-soft,
+.btn-soft:hover:not(:disabled) {
+  background: #ececec !important;
+  border-color: #bdbdbd !important;
+  color: #111111 !important;
+}
+
+.btn-danger {
+  background: #262626 !important;
+  color: #ffffff !important;
+}
+
+.btn-danger:hover:not(:disabled) {
+  background: #000000 !important;
+}
+
+.nav-item {
+  border-color: transparent !important;
+  color: #404040 !important;
+}
+
+.nav-item:hover {
+  background: #efefef !important;
+  color: #000000 !important;
+}
+
+.nav-item.active {
+  background: #111111 !important;
+  color: #ffffff !important;
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.18) !important;
+}
+
+.nav-badge {
+  background: #e5e5e5 !important;
+  color: #111111 !important;
+}
+
+.nav-item.active .nav-badge {
+  background: rgba(255, 255, 255, 0.22) !important;
+  color: #ffffff !important;
+}
+
+.card-header,
+.kpi-card,
+.meeting-summary-strip {
+  background: #ffffff !important;
+}
+
+.form-control:focus {
+  border-color: #111111 !important;
+  box-shadow: 0 0 0 3px rgba(17, 17, 17, 0.12) !important;
+}
+
+.lang-btn.active {
+  background: #111111 !important;
+  color: #ffffff !important;
+  box-shadow: none !important;
+}
+
+.priority-high { color: #ffffff !important; background: #111111 !important; border-color: #111111 !important; }
+.priority-medium { color: #111111 !important; background: #e5e5e5 !important; border-color: #a3a3a3 !important; }
+.priority-low { color: #525252 !important; background: #f5f5f5 !important; border-color: #d4d4d4 !important; }
+
+.role-admin { color: #ffffff !important; background: #111111 !important; border-color: #111111 !important; }
+.role-user, .role-staff { color: #111111 !important; background: #efefef !important; border-color: #bdbdbd !important; }
+.role-viewer { color: #525252 !important; background: #fafafa !important; border-color: #d4d4d4 !important; }
+
+.tl-achieved,
+.cost-save { color: #ffffff !important; background: #111111 !important; border-color: #111111 !important; }
+
+.tl-not-achieved,
+.cost-warn { color: #111111 !important; background: #f5f5f5 !important; border-color: #525252 !important; }
+
+.tl-testing,
+.time-save { color: #262626 !important; background: #efefef !important; border-color: #a3a3a3 !important; }
+
+.tl-none { color: #525252 !important; background: #fafafa !important; border-color: #d4d4d4 !important; }
+
+.cost-box,
+.mtg-ja-box,
+.save-cost-explain,
+.mtg-note-block,
+.mtg-note-block.is-en,
+.mtg-note-block.is-ja,
+.tl-preview-box,
+.offline-chip {
+  background: #fafafa !important;
+  border-color: #d4d4d4 !important;
+  color: #111111 !important;
+}
+
+.save-cost-explain.is-warn {
+  background: #f2f2f2 !important;
+  border-color: #737373 !important;
+  color: #111111 !important;
+}
+
+.mtg-prod-chip,
+.mtg-prod-tag,
+.mtg-quick-cat-btn {
+  background: #f5f5f5 !important;
+  border-color: #c4c4c4 !important;
+  color: #111111 !important;
+}
+
+.mtg-prod-chip:hover,
+.mtg-quick-cat-btn:hover {
+  background: #e5e5e5 !important;
+}
+
+.mtg-prod-trial-btn {
+  background: #111111 !important;
+  color: #ffffff !important;
+}
+
+.mtg-prod-trial-btn:hover {
+  background: #000000 !important;
+}
+
+.meeting-company-btn {
+  color: #111111 !important;
+}
+
+.mtg-fu-timeline {
+  border-left-color: #111111 !important;
+}
+
+.mtg-fu-head {
+  color: #111111 !important;
+}
+
+.defect-bar-fill {
+  background: #111111 !important;
+}
+
+.upload-dropzone {
+  border-color: #a3a3a3 !important;
+  background: #fafafa !important;
+}
+
+.report-header {
+  border-bottom-color: #111111 !important;
+}
+
+.report-company,
+.report-section-title {
+  color: #111111 !important;
+}
+
+.report-section-title {
+  background: #f5f5f5 !important;
+  border-left-color: #111111 !important;
+}
+
+.report-stat-box {
+  background: #fafafa !important;
+  border-color: #d4d4d4 !important;
+}
+
+.toast.toast-success { border-left: 4px solid #111111 !important; }
+.toast.toast-error { border-left: 4px solid #525252 !important; }
+.toast.toast-info { border-left: 4px solid #8c8c8c !important; }
+
+.detect-lang-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 9px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 700;
+  background: #111111;
+  color: #ffffff;
+}
+
+.visit-stat-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+  margin-bottom: 10px;
+}
+
+.visit-stat-pill {
+  background: #f5f5f5;
+  border: 1px solid #d4d4d4;
+  border-radius: 8px;
+  padding: 7px 12px;
+  font-size: 12.5px;
+}
+
+.visit-stat-pill strong {
+  font-size: 16px;
+  margin-left: 4px;
+  color: #000000;
+}
+
+.visit-cust-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.visit-cust-chip {
+  border: 1px solid #c4c4c4;
+  background: #ffffff;
+  color: #111111;
+  border-radius: 999px;
+  padding: 3px 10px;
+  font-size: 11.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.visit-cust-chip:hover {
+  background: #111111;
+  color: #ffffff;
+}
+
+@media print {
+  body {
+    background: #ffffff !important;
   }
 }

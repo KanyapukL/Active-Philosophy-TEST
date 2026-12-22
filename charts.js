@@ -1,5 +1,5 @@
 /* ==========================================================================
-   QA Pulse — Pure SVG & HTML Chart Renderers (Bilingual TH / EN)
+   QA Pulse — Pure SVG & HTML Chart Renderers (Monochrome B&W · TH / EN / JA)
    ========================================================================== */
 (function (global) {
   'use strict';
@@ -27,7 +27,7 @@
 
     var circles = '';
     if (total === 0) {
-      circles = '<circle cx="85" cy="85" r="' + radius + '" fill="none" stroke="#dbeafe" stroke-width="22"></circle>';
+      circles = '<circle cx="85" cy="85" r="' + radius + '" fill="none" stroke="#e5e5e5" stroke-width="22"></circle>';
     } else {
       statuses.forEach(function (st) {
         var count = analytics.counts[st] || 0;
@@ -59,7 +59,7 @@
             '<span class="legend-swatch" style="background:' + meta.color + '"></span>' +
             '<span>' + escHtml(label) + '</span>' +
           '</div>' +
-          '<div class="legend-right">' + count + ' <span style="color:#627d98;font-weight:500;">(' + pct + '%)</span></div>' +
+          '<div class="legend-right">' + count + ' <span style="color:#6e6e6e;font-weight:500;">(' + pct + '%)</span></div>' +
         '</div>'
       );
     }).join('');
@@ -104,9 +104,9 @@
         '<div>' +
           '<div class="bar-row-head">' +
             '<strong>' + escHtml(cat.category) + '</strong>' +
-            '<span style="color:#334e68;">' +
-              (isEn ? 'Pass ' : 'ผ่าน ') + '<b style="color:#047857;">' + cat.Pass + '</b> · ' +
-              (isEn ? 'Fail ' : 'ไม่ผ่าน ') + '<b style="color:#be123c;">' + cat.Fail + '</b> · ' +
+            '<span style="color:#404040;">' +
+              (isEn ? 'Pass ' : 'ผ่าน ') + '<b>' + cat.Pass + '</b> · ' +
+              (isEn ? 'Fail ' : 'ไม่ผ่าน ') + '<b>' + cat.Fail + '</b> · ' +
               (isEn ? 'Active ' : 'รอดำเนินการ ') + '<b>' + cat.other + '</b> (' + (isEn ? 'Total ' : 'รวม ') + cat.total + ')' +
             '</span>' +
           '</div>' +
@@ -136,7 +136,7 @@
       var basePct = Math.round((item.baseline / maxVal) * 100);
       var achPct = Math.round((item.achieved / maxVal) * 100);
       var st = item.assessment.state;
-      var achColor = st === 'achieved' ? '#10b981' : (st === 'not_achieved' ? '#f43f5e' : '#0284c7');
+      var achColor = st === 'achieved' ? '#111111' : (st === 'not_achieved' ? '#737373' : '#404040');
       var badgeCls = st === 'achieved' ? 'tl-achieved' : (st === 'not_achieved' ? 'tl-not-achieved' : 'tl-testing');
       var ct = item.costTime;
       var costBadge = (ct && ct.hasPriceData)
@@ -150,7 +150,7 @@
           '<div class="tl-comp-head">' +
             '<div>' +
               '<strong>' + escHtml(item.customer) + '</strong> ' +
-              '<span style="color:#627d98;font-size:12px;">· ' + escHtml(item.productName) + '</span>' +
+              '<span style="color:#6e6e6e;font-size:12px;">· ' + escHtml(item.productName) + '</span>' +
             '</div>' +
             '<div style="display:flex;gap:5px;align-items:center;">' +
               costBadge +
@@ -160,7 +160,7 @@
           '<div class="tl-bars">' +
             '<div class="tl-bar-line">' +
               '<span class="tl-bar-label">' + (isEn ? 'Baseline' : 'เดิมลูกค้า') + '</span>' +
-              '<div class="tl-bar-track"><div class="tl-bar-fill" style="width:' + basePct + '%;background:#94a3b8;"></div></div>' +
+              '<div class="tl-bar-track"><div class="tl-bar-fill" style="width:' + basePct + '%;background:#b0b0b0;"></div></div>' +
               '<span class="tl-bar-num">' + item.baseline.toLocaleString() + ' ' + escHtml(item.unit) + '</span>' +
             '</div>' +
             '<div class="tl-bar-line">' +
@@ -213,8 +213,8 @@
       var val = Math.round((maxTotal / 2) * step);
       var y = padTop + chartH - (chartH * (step / 2));
       gridLines +=
-        '<line x1="' + padLeft + '" y1="' + y + '" x2="' + (width - 10) + '" y2="' + y + '" stroke="#dbeafe" stroke-dasharray="3 3" />' +
-        '<text x="' + (padLeft - 6) + '" y="' + (y + 4) + '" text-anchor="end" font-size="10" fill="#627d98">' + val + '</text>';
+        '<line x1="' + padLeft + '" y1="' + y + '" x2="' + (width - 10) + '" y2="' + y + '" stroke="#e5e5e5" stroke-dasharray="3 3" />' +
+        '<text x="' + (padLeft - 6) + '" y="' + (y + 4) + '" text-anchor="end" font-size="10" fill="#6e6e6e">' + val + '</text>';
     }
 
     var bars = data.map(function (d, idx) {
@@ -231,10 +231,10 @@
       return (
         '<g>' +
           '<title>' + escHtml(d.date) + ': Pass ' + d.Pass + ', Fail ' + d.Fail + ', Other ' + d.other + '</title>' +
-          (passH > 0 ? '<rect x="' + x + '" y="' + yPass + '" width="' + barW + '" height="' + passH + '" rx="3" fill="#10b981" />' : '') +
-          (failH > 0 ? '<rect x="' + x + '" y="' + yFail + '" width="' + barW + '" height="' + failH + '" rx="3" fill="#f43f5e" />' : '') +
-          (otherH > 0 ? '<rect x="' + x + '" y="' + yOther + '" width="' + barW + '" height="' + otherH + '" rx="3" fill="#0ea5e9" />' : '') +
-          '<text x="' + (x + barW / 2) + '" y="' + (height - 6) + '" text-anchor="middle" font-size="10.5" fill="#334e68">' + escHtml(shortDate) + '</text>' +
+          (passH > 0 ? '<rect x="' + x + '" y="' + yPass + '" width="' + barW + '" height="' + passH + '" rx="3" fill="#111111" />' : '') +
+          (failH > 0 ? '<rect x="' + x + '" y="' + yFail + '" width="' + barW + '" height="' + failH + '" rx="3" fill="#8c8c8c" />' : '') +
+          (otherH > 0 ? '<rect x="' + x + '" y="' + yOther + '" width="' + barW + '" height="' + otherH + '" rx="3" fill="#d4d4d4" />' : '') +
+          '<text x="' + (x + barW / 2) + '" y="' + (height - 6) + '" text-anchor="middle" font-size="10.5" fill="#404040">' + escHtml(shortDate) + '</text>' +
         '</g>'
       );
     }).join('');
@@ -244,10 +244,79 @@
         gridLines +
         bars +
       '</svg>' +
-      '<div style="display:flex;gap:14px;font-size:12px;color:#334e68;margin-top:8px;">' +
-        '<span><span class="legend-swatch" style="display:inline-block;background:#10b981;margin-right:5px;"></span>Pass</span>' +
-        '<span><span class="legend-swatch" style="display:inline-block;background:#f43f5e;margin-right:5px;"></span>Fail</span>' +
-        '<span><span class="legend-swatch" style="display:inline-block;background:#0ea5e9;margin-right:5px;"></span>In Progress / Re-test / Pending</span>' +
+      '<div style="display:flex;gap:14px;font-size:12px;color:#404040;margin-top:8px;">' +
+        '<span><span class="legend-swatch" style="display:inline-block;background:#111111;margin-right:5px;"></span>Pass</span>' +
+        '<span><span class="legend-swatch" style="display:inline-block;background:#8c8c8c;margin-right:5px;"></span>Fail</span>' +
+        '<span><span class="legend-swatch" style="display:inline-block;background:#d4d4d4;margin-right:5px;"></span>In Progress / Re-test / Pending</span>' +
+      '</div>';
+  }
+
+  function renderMonthlyVisitsChart(container, visitStats) {
+    if (!container) return;
+    var curLang = lang();
+    var series = (visitStats && visitStats.monthlySeries) || [];
+    var width = 640;
+    var height = 185;
+    var padLeft = 30;
+    var padBottom = 28;
+    var padTop = 22;
+    var chartW = width - padLeft - 14;
+    var chartH = height - padTop - padBottom;
+
+    var maxTotal = 1;
+    series.forEach(function (m) {
+      if (m.total > maxTotal) maxTotal = m.total;
+    });
+
+    var slotW = series.length ? (chartW / series.length) : chartW;
+    var barW = Math.min(30, Math.max(12, slotW * 0.54));
+
+    var gridLines = '';
+    for (var step = 0; step <= 2; step++) {
+      var val = Math.round((maxTotal / 2) * step);
+      var y = padTop + chartH - (chartH * (step / 2));
+      gridLines +=
+        '<line x1="' + padLeft + '" y1="' + y + '" x2="' + (width - 10) + '" y2="' + y + '" stroke="#e5e5e5" stroke-dasharray="3 3" />' +
+        '<text x="' + (padLeft - 6) + '" y="' + (y + 4) + '" text-anchor="end" font-size="10" fill="#6e6e6e">' + val + '</text>';
+    }
+
+    var monthNamesTh = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
+    var monthNamesEn = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    var monthNamesJa = ['1月', '2月', '3月', '4月', '5月', '6月', '7月', '8月', '9月', '10月', '11月', '12月'];
+    var labels = curLang === 'ja' ? monthNamesJa : (curLang === 'en' ? monthNamesEn : monthNamesTh);
+
+    var bars = series.map(function (m, idx) {
+      var x = padLeft + idx * slotW + (slotW - barW) / 2;
+      var initH = (m.initialCount / maxTotal) * chartH;
+      var fuH = (m.followUpCount / maxTotal) * chartH;
+      var yInit = padTop + chartH - initH;
+      var yFu = yInit - fuH;
+      var isCurrent = visitStats && m.monthKey === visitStats.thisMonthKey;
+      var labelTxt = labels[idx] || m.monthKey.slice(5);
+
+      return (
+        '<g>' +
+          '<title>' + escHtml(labelTxt + ': ' + m.total + ' (' + m.initialCount + ' + ' + m.followUpCount + ')') + '</title>' +
+          (isCurrent ? '<rect x="' + (x - 4) + '" y="' + padTop + '" width="' + (barW + 8) + '" height="' + chartH + '" rx="4" fill="#f3f3f3" />' : '') +
+          (initH > 0 ? '<rect x="' + x + '" y="' + yInit + '" width="' + barW + '" height="' + initH + '" rx="2" fill="#111111" />' : '') +
+          (fuH > 0 ? '<rect x="' + x + '" y="' + yFu + '" width="' + barW + '" height="' + fuH + '" rx="2" fill="#8c8c8c" />' : '') +
+          (m.total > 0 ? '<text x="' + (x + barW / 2) + '" y="' + (yFu - 5) + '" text-anchor="middle" font-size="10" font-weight="700" fill="#111111">' + m.total + '</text>' : '') +
+          '<text x="' + (x + barW / 2) + '" y="' + (height - 8) + '" text-anchor="middle" font-size="10.5" font-weight="' + (isCurrent ? '700' : '500') + '" fill="' + (isCurrent ? '#000000' : '#525252') + '">' + escHtml(labelTxt) + '</text>' +
+        '</g>'
+      );
+    }).join('');
+
+    var legInit = curLang === 'ja' ? '初回訪問' : (curLang === 'en' ? 'Initial Visit' : 'เข้าพบครั้งแรก');
+    var legFu = curLang === 'ja' ? 'フォロー訪問' : (curLang === 'en' ? 'Follow-up' : 'Follow-up ซ้ำ');
+
+    container.innerHTML =
+      '<svg viewBox="0 0 ' + width + ' ' + height + '" style="width:100%;height:auto;display:block;">' +
+        gridLines +
+        bars +
+      '</svg>' +
+      '<div style="display:flex;gap:14px;font-size:12px;color:#404040;margin-top:6px;">' +
+        '<span><span class="legend-swatch" style="display:inline-block;background:#111111;margin-right:5px;"></span>' + escHtml(legInit) + '</span>' +
+        '<span><span class="legend-swatch" style="display:inline-block;background:#8c8c8c;margin-right:5px;"></span>' + escHtml(legFu) + '</span>' +
       '</div>';
   }
 
@@ -278,6 +347,7 @@
     renderCategoryChart: renderCategoryChart,
     renderToolLifeComparison: renderToolLifeComparison,
     renderTimelineChart: renderTimelineChart,
+    renderMonthlyVisitsChart: renderMonthlyVisitsChart,
     renderDefectSummary: renderDefectSummary
   };
 })(typeof window !== 'undefined' ? window : globalThis);

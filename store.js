@@ -60,6 +60,7 @@
       if (!Array.isArray(parsed.auditLogs)) parsed.auditLogs = [];
       if (!Array.isArray(parsed.visits)) parsed.visits = [];
       if (!Array.isArray(parsed.meetings)) parsed.meetings = [];
+      if (!Array.isArray(parsed.trash)) parsed.trash = [];
       return parsed;
     } catch (e) {
       var fallback = global.QAData.createSeedState();
@@ -342,7 +343,11 @@
   function nextRecordId() {
     var year = new Date().getFullYear();
     var maxNum = 0;
-    state.records.forEach(function (r) {
+    var all = (state.records || []).concat(
+      (state.trash || []).filter(function (t) { return t && t.trashType === 'record'; }).map(function (t) { return t.item; })
+    );
+    all.forEach(function (r) {
+      if (!r || !r.id) return;
       var m = String(r.id).match(/(\d+)$/);
       if (m) {
         var n = parseInt(m[1], 10);
@@ -819,19 +824,40 @@
     throw new Error('ไม่พบรูปภาพที่ต้องการลบ');
   }
 
+  function pushToTrash(entry) {
+    if (!Array.isArray(state.trash)) state.trash = [];
+    state.trash = state.trash.filter(function (t) {
+      return !(t && t.trashType === entry.trashType && t.id === entry.id && (t.parentId || '') === (entry.parentId || ''));
+    });
+    state.trash.unshift(entry);
+  }
+
   function deleteRecord(id) {
     var actor = requireEditor();
     for (var i = 0; i < state.records.length; i++) {
       if (state.records[i].id === id) {
         var removed = state.records.splice(i, 1)[0];
+        var delIso = nowIso();
+        removed.deletedAt = delIso;
+        removed.deletedBy = actor.name;
+        removed.deletedByRole = actor.role;
+        removed.updatedAt = delIso;
+        pushToTrash({
+          trashType: 'record',
+          id: removed.id,
+          deletedAt: delIso,
+          deletedBy: actor.name,
+          deletedByRole: actor.role,
+          item: clone(removed)
+        });
         appendAudit(
           actor,
           'DELETE_RECORD',
           removed.id,
-          'ลบรายการทดสอบ ' + removed.id + ' (' + removed.customer + ' - ' + removed.productName + ')'
+          'ลบรายการทดสอบ ' + removed.id + ' (' + removed.customer + ' - ' + removed.productName + ') → เก็บในถังขยะ Admin'
         );
         saveState();
-        pushCloud(function () { return Cloud.deleteRecord(removed.id); });
+        pushCloud(function () { return Cloud.upsertRecord(removed); });
         return true;
       }
     }
@@ -1372,9 +1398,22 @@
     for (var i = 0; i < list.length; i++) {
       if (list[i].id === id) {
         var removed = list.splice(i, 1)[0];
-        appendAudit(actor, 'DELETE_VISIT', removed.id, 'ลบนัดหมาย ' + removed.id + ' (' + removed.customerCompany + ')');
+        var delIso = nowIso();
+        removed.deletedAt = delIso;
+        removed.deletedBy = actor.name;
+        removed.deletedByRole = actor.role;
+        removed.updatedAt = delIso;
+        pushToTrash({
+          trashType: 'visit',
+          id: removed.id,
+          deletedAt: delIso,
+          deletedBy: actor.name,
+          deletedByRole: actor.role,
+          item: clone(removed)
+        });
+        appendAudit(actor, 'DELETE_VISIT', removed.id, 'ลบนัดหมาย ' + removed.id + ' (' + removed.customerCompany + ') → เก็บในถังขยะ Admin');
         saveState();
-        pushCloud(function () { return Cloud.deleteVisit(removed.id); });
+        pushCloud(function () { return Cloud.upsertVisit(removed); });
         return true;
       }
     }
@@ -1408,7 +1447,11 @@
   function nextMeetingId() {
     var year = new Date().getFullYear();
     var maxNum = 0;
-    (state.meetings || []).forEach(function (m) {
+    var all = (state.meetings || []).concat(
+      (state.trash || []).filter(function (t) { return t && t.trashType === 'meeting'; }).map(function (t) { return t.item; })
+    );
+    all.forEach(function (m) {
+      if (!m || !m.id) return;
       var match = String(m.id).match(/(\d+)$/);
       if (match) {
         var n = parseInt(match[1], 10);
@@ -1649,9 +1692,34 @@
       }
     }
     if (!target || !Array.isArray(target.followUps)) throw new Error('ไม่พบรายการ Follow-up');
-    target.followUps = target.followUps.filter(function (f) { return f.id !== fuId; });
-    target.updatedAt = nowIso();
-    appendAudit(actor, 'UPDATE_MEETING', target.id, 'ลบรายการ Follow-up ' + fuId);
+    var removedFu = null;
+    target.followUps = target.followUps.filter(function (f) {
+      if (f.id === fuId) {
+        removedFu = f;
+        return false;
+      }
+      return true;
+    });
+    if (!removedFu) throw new Error('ไม่พบรายการ Follow-up');
+    var delIso = nowIso();
+    removedFu.deletedAt = delIso;
+    removedFu.deletedBy = actor.name;
+    removedFu.deletedByRole = actor.role;
+    if (!Array.isArray(target.deletedFollowUps)) target.deletedFollowUps = [];
+    target.deletedFollowUps.unshift(removedFu);
+    pushToTrash({
+      trashType: 'followup',
+      id: removedFu.id,
+      parentId: target.id,
+      parentCompany: target.customerCompany,
+      parentTopic: target.meetingTopic,
+      deletedAt: delIso,
+      deletedBy: actor.name,
+      deletedByRole: actor.role,
+      item: clone(removedFu)
+    });
+    target.updatedAt = delIso;
+    appendAudit(actor, 'UPDATE_MEETING', target.id, 'ลบรายการ Follow-up ' + fuId + ' → เก็บในถังขยะ Admin');
     saveState();
     pushCloud(function () { return Cloud.upsertMeeting(target); });
     return clone(target);
@@ -1663,13 +1731,256 @@
     for (var i = 0; i < list.length; i++) {
       if (list[i].id === id) {
         var removed = list.splice(i, 1)[0];
-        appendAudit(actor, 'DELETE_MEETING', removed.id, 'ลบบันทึกการประชุม ' + removed.id + ' (' + removed.customerCompany + ')');
+        var delIso = nowIso();
+        removed.deletedAt = delIso;
+        removed.deletedBy = actor.name;
+        removed.deletedByRole = actor.role;
+        removed.recordKind = 'meeting';
+        removed.updatedAt = delIso;
+        pushToTrash({
+          trashType: 'meeting',
+          id: removed.id,
+          deletedAt: delIso,
+          deletedBy: actor.name,
+          deletedByRole: actor.role,
+          item: clone(removed)
+        });
+        appendAudit(actor, 'DELETE_MEETING', removed.id, 'ลบบันทึกการประชุม ' + removed.id + ' (' + removed.customerCompany + ') → เก็บในถังขยะ Admin');
         saveState();
-        pushCloud(function () { return Cloud.deleteMeeting(removed.id); });
+        pushCloud(function () { return Cloud.upsertMeeting(removed); });
         return true;
       }
     }
     throw new Error('ไม่พบบันทึกการประชุมที่ต้องการลบ');
+  }
+
+  function getTrash() {
+    requireAdmin();
+    var list = Array.isArray(state.trash) ? state.trash.slice() : [];
+    var seen = {};
+    list.forEach(function (t) {
+      if (t && t.id) seen[t.trashType + ':' + t.id + ':' + (t.parentId || '')] = true;
+    });
+    (state.meetings || []).forEach(function (m) {
+      (m.deletedFollowUps || []).forEach(function (fu) {
+        var key = 'followup:' + fu.id + ':' + m.id;
+        if (!seen[key]) {
+          seen[key] = true;
+          list.push({
+            trashType: 'followup',
+            id: fu.id,
+            parentId: m.id,
+            parentCompany: m.customerCompany,
+            parentTopic: m.meetingTopic,
+            deletedAt: fu.deletedAt || m.updatedAt,
+            deletedBy: fu.deletedBy || '-',
+            deletedByRole: fu.deletedByRole || '-',
+            item: clone(fu)
+          });
+        }
+      });
+    });
+    return list.filter(Boolean).sort(function (a, b) {
+      return String(b.deletedAt || '').localeCompare(String(a.deletedAt || ''));
+    }).map(function (t) {
+      var item = t.item || {};
+      var customer = item.customer || item.customerCompany || t.parentCompany || '-';
+      var title = '';
+      var summary = '';
+      if (t.trashType === 'record') {
+        title = item.productName || item.sku || item.id;
+        summary = (item.workpieceMaterial || '-') + ' · ' + (item.status || '') + ' · ' + (item.testedAt || '');
+      } else if (t.trashType === 'meeting') {
+        title = item.meetingTopic || item.meetingTopicEn || item.meetingTopicJa || item.id;
+        summary = (item.meetingDate || '') + ' · ' + (item.notesTh || item.notesEn || item.notesJa || '').slice(0, 80);
+      } else if (t.trashType === 'followup') {
+        title = (t.parentTopic || t.parentId || '') + ' (Follow-up ' + (item.date || '') + ')';
+        summary = (item.notesTh || item.notesEn || item.notesJa || '').slice(0, 80);
+      } else {
+        title = item.customerCompany || item.id;
+        summary = (item.visitDate || '') + ' · ' + (item.visitNotes || '');
+      }
+      return {
+        trashType: t.trashType,
+        id: t.id,
+        parentId: t.parentId || '',
+        customer: customer,
+        title: title,
+        summary: summary,
+        deletedAt: t.deletedAt || item.deletedAt || '',
+        deletedBy: t.deletedBy || item.deletedBy || '-',
+        deletedByRole: t.deletedByRole || item.deletedByRole || '-'
+      };
+    });
+  }
+
+  function clearDeletedFlags(obj, actor) {
+    delete obj.deletedAt;
+    delete obj.deletedBy;
+    delete obj.deletedByRole;
+    obj.restoredAt = nowIso();
+    obj.restoredBy = actor.name;
+    obj.updatedAt = obj.restoredAt;
+  }
+
+  function restoreFromTrash(trashType, id, parentId) {
+    var actor = requireAdmin();
+    var pId = parentId || '';
+    if (!Array.isArray(state.trash)) state.trash = [];
+    var entry = null;
+    for (var i = 0; i < state.trash.length; i++) {
+      var t = state.trash[i];
+      if (t && t.trashType === trashType && t.id === id && (t.parentId || '') === pId) {
+        entry = state.trash.splice(i, 1)[0];
+        break;
+      }
+    }
+
+    if (trashType === 'record') {
+      if (!entry || !entry.item) throw new Error('ไม่พบข้อมูลในถังขยะ');
+      var rec = clone(entry.item);
+      clearDeletedFlags(rec, actor);
+      if (!state.records.some(function (r) { return r.id === rec.id; })) {
+        state.records.unshift(rec);
+      }
+      appendAudit(actor, 'RESTORE_DATA', rec.id, 'Admin กู้คืนรายการทดสอบ ' + rec.id + ' (' + rec.customer + ')');
+      saveState();
+      pushCloud(function () { return Cloud.upsertRecord(rec); });
+      return clone(rec);
+    }
+
+    if (trashType === 'meeting') {
+      if (!entry || !entry.item) throw new Error('ไม่พบข้อมูลในถังขยะ');
+      var mtg = clone(entry.item);
+      clearDeletedFlags(mtg, actor);
+      mtg.recordKind = 'meeting';
+      if (!state.meetings.some(function (m) { return m.id === mtg.id; })) {
+        state.meetings.unshift(mtg);
+      }
+      appendAudit(actor, 'RESTORE_DATA', mtg.id, 'Admin กู้คืนบันทึกการประชุม ' + mtg.id + ' (' + mtg.customerCompany + ')');
+      saveState();
+      pushCloud(function () { return Cloud.upsertMeeting(mtg); });
+      return clone(mtg);
+    }
+
+    if (trashType === 'visit') {
+      if (!entry || !entry.item) throw new Error('ไม่พบข้อมูลในถังขยะ');
+      var vst = clone(entry.item);
+      clearDeletedFlags(vst, actor);
+      if (!state.visits.some(function (v) { return v.id === vst.id; })) {
+        state.visits.unshift(vst);
+      }
+      appendAudit(actor, 'RESTORE_DATA', vst.id, 'Admin กู้คืนข้อมูลเข้าพบ ' + vst.id + ' (' + vst.customerCompany + ')');
+      saveState();
+      pushCloud(function () { return Cloud.upsertVisit(vst); });
+      return clone(vst);
+    }
+
+    if (trashType === 'followup') {
+      var target = null;
+      for (var k = 0; k < (state.meetings || []).length; k++) {
+        if (state.meetings[k].id === pId) {
+          target = state.meetings[k];
+          break;
+        }
+      }
+      if (!target) {
+        // If parent meeting itself is in trash, restore parent meeting first!
+        for (var j = 0; j < state.trash.length; j++) {
+          if (state.trash[j].trashType === 'meeting' && state.trash[j].id === pId) {
+            var parentMtg = clone(state.trash.splice(j, 1)[0].item);
+            clearDeletedFlags(parentMtg, actor);
+            state.meetings.unshift(parentMtg);
+            target = state.meetings[0];
+            break;
+          }
+        }
+      }
+      if (!target) throw new Error('ไม่พบโปรเจกต์หลัก (' + pId + ') สำหรับกู้คืน Follow-up');
+      var restoredFu = entry && entry.item ? clone(entry.item) : null;
+      if (Array.isArray(target.deletedFollowUps)) {
+        target.deletedFollowUps = target.deletedFollowUps.filter(function (f) {
+          if (f.id === id) {
+            if (!restoredFu) restoredFu = clone(f);
+            return false;
+          }
+          return true;
+        });
+      }
+      if (!restoredFu) throw new Error('ไม่พบรายการ Follow-up ในถังขยะ');
+      delete restoredFu.deletedAt;
+      delete restoredFu.deletedBy;
+      delete restoredFu.deletedByRole;
+      if (!Array.isArray(target.followUps)) target.followUps = [];
+      if (!target.followUps.some(function (f) { return f.id === restoredFu.id; })) {
+        target.followUps.push(restoredFu);
+        target.followUps.sort(function (a, b) {
+          return String(a.date + ' ' + a.time).localeCompare(String(b.date + ' ' + b.time));
+        });
+      }
+      target.updatedAt = nowIso();
+      appendAudit(actor, 'RESTORE_DATA', restoredFu.id, 'Admin กู้คืน Follow-up ' + restoredFu.date + ' ใน ' + target.id);
+      saveState();
+      pushCloud(function () { return Cloud.upsertMeeting(target); });
+      return clone(restoredFu);
+    }
+
+    throw new Error('ไม่รองรับประเภทข้อมูลนี้');
+  }
+
+  function purgeFromTrash(trashType, id, parentId) {
+    var actor = requireAdmin();
+    var pId = parentId || '';
+    if (!Array.isArray(state.trash)) state.trash = [];
+    state.trash = state.trash.filter(function (t) {
+      return !(t && t.trashType === trashType && t.id === id && (t.parentId || '') === pId);
+    });
+
+    if (trashType === 'followup') {
+      (state.meetings || []).forEach(function (m) {
+        if (m.id === pId && Array.isArray(m.deletedFollowUps)) {
+          m.deletedFollowUps = m.deletedFollowUps.filter(function (f) { return f.id !== id; });
+          m.updatedAt = nowIso();
+          pushCloud(function () { return Cloud.upsertMeeting(m); });
+        }
+      });
+    } else if (trashType === 'record') {
+      pushCloud(function () { return Cloud.deleteRecord(id); });
+    } else if (trashType === 'meeting') {
+      pushCloud(function () { return Cloud.deleteMeeting(id); });
+    } else if (trashType === 'visit') {
+      pushCloud(function () { return Cloud.deleteVisit(id); });
+    }
+
+    appendAudit(actor, 'PURGE_DATA', id, 'Admin ลบข้อมูลถาวรออกจากถังขยะ (' + trashType + ': ' + id + ')');
+    saveState();
+    return true;
+  }
+
+  function emptyTrash() {
+    var actor = requireAdmin();
+    var items = getTrash();
+    items.forEach(function (item) {
+      if (item.trashType === 'followup') {
+        (state.meetings || []).forEach(function (m) {
+          if (m.id === item.parentId && Array.isArray(m.deletedFollowUps)) {
+            m.deletedFollowUps = [];
+            m.updatedAt = nowIso();
+            pushCloud(function () { return Cloud.upsertMeeting(m); });
+          }
+        });
+      } else if (item.trashType === 'record') {
+        pushCloud(function () { return Cloud.deleteRecord(item.id); });
+      } else if (item.trashType === 'meeting') {
+        pushCloud(function () { return Cloud.deleteMeeting(item.id); });
+      } else if (item.trashType === 'visit') {
+        pushCloud(function () { return Cloud.deleteVisit(item.id); });
+      }
+    });
+    state.trash = [];
+    appendAudit(actor, 'PURGE_DATA', 'TRASH', 'Admin ล้างถังขยะถาวร (' + items.length + ' รายการ)');
+    saveState();
+    return items.length;
   }
 
   function exportMeetingsCsv() {
@@ -1775,6 +2086,7 @@
       state.records = data.records || [];
       state.visits = data.visits || [];
       state.meetings = data.meetings || [];
+      state.trash = data.trash || [];
       if (data.auditLogs && data.auditLogs.length > 0) {
         state.auditLogs = data.auditLogs;
       }
@@ -1940,6 +2252,10 @@
     addImage: addImage,
     removeImage: removeImage,
     deleteRecord: deleteRecord,
+    getTrash: getTrash,
+    restoreFromTrash: restoreFromTrash,
+    purgeFromTrash: purgeFromTrash,
+    emptyTrash: emptyTrash,
     getVisits: getVisits,
     getVisitById: getVisitById,
     createVisit: createVisit,

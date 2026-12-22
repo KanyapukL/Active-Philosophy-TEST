@@ -85,22 +85,68 @@
       request('/rest/v1/qa_visits?select=id,data&order=updated_at.desc'),
       request('/rest/v1/qa_audit_logs?select=id,data&order=timestamp.desc&limit=250')
     ]).then(function (results) {
+      var records = [];
+      var trash = [];
+      (results[0] || []).forEach(function (row) {
+        var rec = row && row.data;
+        if (!rec) return;
+        if (rec.deletedAt) {
+          trash.push({
+            trashType: 'record',
+            id: rec.id,
+            deletedAt: rec.deletedAt,
+            deletedBy: rec.deletedBy || '-',
+            deletedByRole: rec.deletedByRole || '-',
+            item: rec
+          });
+        } else {
+          records.push(rec);
+        }
+      });
+
       var visitRows = results[1] || [];
       var visits = [];
       var meetings = [];
       visitRows.forEach(function (row) {
         var item = row && row.data;
         if (!item) return;
-        if (item.recordKind === 'meeting' || String(row.id || '').indexOf('MTG-') === 0) {
+        var isMeeting = (item.recordKind === 'meeting' || String(row.id || '').indexOf('MTG-') === 0);
+        if (item.deletedAt) {
+          trash.push({
+            trashType: isMeeting ? 'meeting' : 'visit',
+            id: item.id,
+            deletedAt: item.deletedAt,
+            deletedBy: item.deletedBy || '-',
+            deletedByRole: item.deletedByRole || '-',
+            item: item
+          });
+        } else if (isMeeting) {
           meetings.push(item);
+          if (Array.isArray(item.deletedFollowUps)) {
+            item.deletedFollowUps.forEach(function (fu) {
+              if (!fu) return;
+              trash.push({
+                trashType: 'followup',
+                id: fu.id,
+                parentId: item.id,
+                parentCompany: item.customerCompany,
+                parentTopic: item.meetingTopic,
+                deletedAt: fu.deletedAt || item.updatedAt,
+                deletedBy: fu.deletedBy || '-',
+                deletedByRole: fu.deletedByRole || '-',
+                item: fu
+              });
+            });
+          }
         } else {
           visits.push(item);
         }
       });
       return {
-        records: (results[0] || []).map(function (row) { return row.data; }),
+        records: records,
         visits: visits,
         meetings: meetings,
+        trash: trash,
         auditLogs: (results[2] || []).map(function (row) { return row.data; })
       };
     });

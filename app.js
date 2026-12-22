@@ -22,6 +22,8 @@
     sortBy: 'date_desc',
     auditSearch: '',
     auditAction: 'ALL',
+    trashSearch: '',
+    trashTypeFilter: 'ALL',
     drawerRecordId: null,
     drawerVisitId: null,
     modalImages: [],
@@ -345,10 +347,11 @@
 
     if (PORTAL_MODE === 'admin') {
       $('nav-users-btn').classList.toggle('hidden', !isAdmin);
+      if ($('nav-trash-btn')) $('nav-trash-btn').classList.toggle('hidden', !isAdmin);
       $('import-json-label').classList.toggle('hidden', !isAdmin);
       $('reset-demo-btn').classList.toggle('hidden', !isAdmin);
       if ($('clear-data-btn')) $('clear-data-btn').classList.toggle('hidden', !isAdmin);
-      if (!isAdmin && ui.view === 'users') ui.view = 'dashboard';
+      if (!isAdmin && (ui.view === 'users' || ui.view === 'trash')) ui.view = 'dashboard';
     } else {
       if (ui.view !== 'dashboard' && ui.view !== 'records' && ui.view !== 'meetings') {
         ui.view = 'dashboard';
@@ -379,6 +382,9 @@
     } else if (ui.view === 'audit') {
       titleKey = 'pageAuditTitle';
       subKey = 'pageAuditSub';
+    } else if (ui.view === 'trash') {
+      titleKey = 'pageTrashTitle';
+      subKey = 'pageTrashSub';
     } else if (ui.view === 'users') {
       titleKey = 'pageUsersTitle';
       subKey = 'pageUsersSub';
@@ -398,8 +404,8 @@
   function switchView(viewName) {
     var user = Store.getCurrentUser();
     if (!user) return;
-    if (viewName === 'users' && (user.role !== 'Admin' || PORTAL_MODE === 'user')) {
-      showToast(isEn() ? 'Admin access required' : 'เฉพาะ Admin เท่านั้นที่เข้าถึงหน้าจัดการผู้ใช้ได้', 'error');
+    if ((viewName === 'users' || viewName === 'trash') && (user.role !== 'Admin' || PORTAL_MODE === 'user')) {
+      showToast(isEn() ? 'Admin access required' : 'เฉพาะ Admin เท่านั้นที่เข้าถึงหน้านี้ได้', 'error');
       return;
     }
 
@@ -427,14 +433,19 @@
   function renderCurrentView() {
     var records = Store.getRecords();
     var meetings = (typeof Store.getMeetings === 'function') ? Store.getMeetings() : [];
+    var currentUser = Store.getCurrentUser();
     $('nav-records-count').textContent = records.length;
     if ($('nav-meetings-count')) $('nav-meetings-count').textContent = meetings.length;
+    if ($('nav-trash-count') && currentUser && currentUser.role === 'Admin' && typeof Store.getTrash === 'function') {
+      $('nav-trash-count').textContent = Store.getTrash().length;
+    }
     refreshCustomerLists();
 
     if (ui.view === 'dashboard') renderDashboard(records);
     else if (ui.view === 'records') renderRecordsView(records);
     else if (ui.view === 'meetings') renderMeetingsView(meetings);
     else if (ui.view === 'audit') renderAuditView();
+    else if (ui.view === 'trash') renderTrashView();
     else if (ui.view === 'users') renderUsersView();
 
     if (ui.drawerRecordId) {
@@ -1723,6 +1734,8 @@
     EXPORT_CSV: { icon: '↓', bg: '#f5f5f5', color: '#262626' },
     EXPORT_JSON: { icon: '↓', bg: '#f5f5f5', color: '#262626' },
     IMPORT_JSON: { icon: '↑', bg: '#f5f5f5', color: '#111111' },
+    RESTORE_DATA: { icon: '♻', bg: '#111111', color: '#ffffff' },
+    PURGE_DATA: { icon: '✕', bg: '#fafafa', color: '#737373' },
     RESET_DATA: { icon: '↺', bg: '#fafafa', color: '#525252' }
   };
 
@@ -1766,6 +1779,56 @@
           '</div>' +
           '<div class="audit-time">' + formatDateTime(l.timestamp) + '</div>' +
         '</div>'
+      );
+    }).join('');
+  }
+
+  /* ---------- View: Safety Recovery Trash (Admin) ---------- */
+  function renderTrashView() {
+    var tbody = $('trash-tbody');
+    if (!tbody || typeof Store.getTrash !== 'function') return;
+    var items = Store.getTrash();
+    var q = ui.trashSearch.trim().toLowerCase();
+    var filtered = items.filter(function (it) {
+      if (ui.trashTypeFilter !== 'ALL' && it.trashType !== ui.trashTypeFilter) return false;
+      if (q) {
+        var hay = [it.id, it.parentId, it.customer, it.title, it.summary, it.deletedBy, it.deletedByRole].join(' ').toLowerCase();
+        if (hay.indexOf(q) === -1) return false;
+      }
+      return true;
+    });
+
+    if (!filtered.length) {
+      tbody.innerHTML = '<tr><td colspan="5"><div class="empty-state">' + escHtml(t('trashEmpty')) + '</div></td></tr>';
+      return;
+    }
+
+    var typeLabelMap = {
+      record: '🛠 Drill / Tool Trial',
+      meeting: '📝 Meeting Note',
+      followup: '📅 Follow-up Date',
+      visit: '🗓 Visit'
+    };
+
+    tbody.innerHTML = filtered.map(function (it) {
+      var typeLbl = typeLabelMap[it.trashType] || it.trashType;
+      return (
+        '<tr>' +
+          '<td><span class="badge status-pending">' + escHtml(typeLbl) + '</span></td>' +
+          '<td class="product-cell">' +
+            '<strong><span class="mono">' + escHtml(it.id) + '</span> · ' + escHtml(it.customer) + '</strong>' +
+            '<span>' + escHtml(it.title || '-') + '</span>' +
+            (it.summary ? '<div style="font-size:11.5px;color:#525252;margin-top:2px;">' + escHtml(it.summary) + '</div>' : '') +
+          '</td>' +
+          '<td><div><b>' + escHtml(it.deletedBy) + '</b></div><div>' + roleBadge(it.deletedByRole) + '</div></td>' +
+          '<td class="mono" style="font-size:12px;">' + escHtml(formatDateTime(it.deletedAt)) + '</td>' +
+          '<td>' +
+            '<div style="display:flex;gap:6px;flex-wrap:wrap;">' +
+              '<button type="button" class="btn btn-primary btn-sm" data-restore-trash="' + escHtml(it.trashType) + '" data-trash-id="' + escHtml(it.id) + '" data-trash-parent="' + escHtml(it.parentId || '') + '">' + escHtml(t('btnRestore')) + '</button>' +
+              '<button type="button" class="btn btn-ghost btn-sm" style="color:#525252;" data-purge-trash="' + escHtml(it.trashType) + '" data-trash-id="' + escHtml(it.id) + '" data-trash-parent="' + escHtml(it.parentId || '') + '">' + escHtml(t('btnPurge')) + '</button>' +
+            '</div>' +
+          '</td>' +
+        '</tr>'
       );
     }).join('');
   }
@@ -3351,6 +3414,41 @@
       });
     }
 
+    if ($('trash-search')) {
+      $('trash-search').addEventListener('input', function (e) {
+        ui.trashSearch = e.target.value;
+        renderTrashView();
+      });
+    }
+
+    if ($('trash-type-filter')) {
+      $('trash-type-filter').addEventListener('change', function (e) {
+        ui.trashTypeFilter = e.target.value;
+        renderTrashView();
+      });
+    }
+
+    if ($('empty-trash-btn')) {
+      $('empty-trash-btn').addEventListener('click', function () {
+        var count = typeof Store.getTrash === 'function' ? Store.getTrash().length : 0;
+        if (!count) {
+          showToast(t('trashEmpty'), 'info');
+          return;
+        }
+        if (window.confirm(isEn()
+          ? ('Permanently delete all ' + count + ' items in Trash? This cannot be undone.')
+          : ('ต้องการลบข้อมูลทั้งหมด ' + count + ' รายการออกจากถังขยะถาวรหรือไม่? (จะกู้คืนอีกไม่ได้)'))) {
+          try {
+            Store.emptyTrash();
+            renderCurrentView();
+            showToast(isEn() ? 'Trash emptied permanently' : 'ล้างถังขยะถาวรเรียบร้อย', 'info');
+          } catch (err) {
+            showToast(err.message, 'error');
+          }
+        }
+      });
+    }
+
     /* Global delegated clicks */
     document.addEventListener('click', function (e) {
       var lbImg = e.target.closest('[data-lightbox-src]');
@@ -3472,8 +3570,42 @@
         if (window.confirm((isEn() ? 'Delete meeting note ' : 'ยืนยันลบบันทึกการประชุม ') + mid + '?')) {
           try {
             Store.deleteMeeting(mid);
-            showToast((isEn() ? 'Deleted meeting ' : 'ลบบันทึกการประชุม ') + mid, 'info');
+            showToast((isEn() ? 'Moved to Admin Safety Trash: ' : 'ย้ายลงถังขยะ (Admin กู้คืนได้): ') + mid, 'info');
             renderCurrentView();
+          } catch (err) {
+            showToast(err.message, 'error');
+          }
+        }
+        return;
+      }
+
+      var restoreTrashBtn = e.target.closest('[data-restore-trash]');
+      if (restoreTrashBtn) {
+        var rType = restoreTrashBtn.getAttribute('data-restore-trash');
+        var rId = restoreTrashBtn.getAttribute('data-trash-id');
+        var rParent = restoreTrashBtn.getAttribute('data-trash-parent');
+        try {
+          Store.restoreFromTrash(rType, rId, rParent);
+          renderCurrentView();
+          showToast((isEn() ? 'Restored ' : 'กู้คืนข้อมูลเรียบร้อย: ') + rId, 'success');
+        } catch (err) {
+          showToast(err.message, 'error');
+        }
+        return;
+      }
+
+      var purgeTrashBtn = e.target.closest('[data-purge-trash]');
+      if (purgeTrashBtn) {
+        var pType = purgeTrashBtn.getAttribute('data-purge-trash');
+        var pId = purgeTrashBtn.getAttribute('data-trash-id');
+        var pParent = purgeTrashBtn.getAttribute('data-trash-parent');
+        if (window.confirm(isEn()
+          ? ('Permanently delete ' + pId + '? This cannot be undone.')
+          : ('ยืนยันลบ ' + pId + ' ถาวร? (จะไม่สามารถกู้คืนได้อีก)'))) {
+          try {
+            Store.purgeFromTrash(pType, pId, pParent);
+            renderCurrentView();
+            showToast((isEn() ? 'Permanently deleted ' : 'ลบถาวรแล้ว: ') + pId, 'info');
           } catch (err) {
             showToast(err.message, 'error');
           }

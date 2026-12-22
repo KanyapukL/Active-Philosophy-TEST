@@ -82,6 +82,10 @@
         <button type="button" id="nav-audit-btn" class="nav-item" data-view="audit">
           <span data-i18n="navAudit">ประวัติและ Audit Log</span>
         </button>
+        <button type="button" id="nav-trash-btn" class="nav-item hidden" data-view="trash">
+          <span data-i18n="navTrash">กู้คืนข้อมูล (ถังขยะ)</span>
+          <span id="nav-trash-count" class="nav-badge">0</span>
+        </button>
         <button type="button" id="nav-users-btn" class="nav-item hidden" data-view="users">
           <span data-i18n="navUsers">จัดการผู้ใช้งาน</span>
         </button>
@@ -340,11 +344,54 @@
                   <option value="UPDATE_USER">UPDATE_USER</option>
                   <option value="DELETE_USER">DELETE_USER</option>
                   <option value="LOGIN">LOGIN</option>
+                  <option value="RESTORE_DATA">RESTORE_DATA</option>
+                  <option value="PURGE_DATA">PURGE_DATA</option>
                   <option value="EXPORT_CSV">EXPORT_CSV</option>
                 </select>
               </div>
             </div>
             <div id="audit-list" class="audit-timeline"></div>
+          </div>
+        </section>
+
+        <!-- VIEW: ADMIN SAFETY TRASH / RECOVERY (ADMIN ONLY) -->
+        <section id="view-trash" class="view-section hidden">
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <h3 class="card-title" data-i18n="pageTrashTitle">ถังขยะ &amp; กู้คืนข้อมูลที่ถูกลบ (Admin Safety Recovery)</h3>
+                <div class="card-subtitle" data-i18n="pageTrashSub">ข้อมูลทุกอย่างที่ User หรือ Admin ลบจะถูกเก็บสำรองไว้อย่างปลอดภัยที่นี่ Admin สามารถกดกู้คืนกลับเข้าสู่ระบบได้ทันที</div>
+              </div>
+              <button type="button" id="empty-trash-btn" class="btn btn-secondary btn-sm" data-i18n="emptyTrashBtn">🗑 ล้างถังขยะถาวร</button>
+            </div>
+            <div class="toolbar">
+              <div class="toolbar-controls" style="width:100%;">
+                <select id="trash-type-filter" class="form-control" style="width:auto;">
+                  <option value="ALL" data-i18n="trashAllTypes">ทุกประเภท</option>
+                  <option value="record">Drill / Tool Trial</option>
+                  <option value="meeting">Meeting Note</option>
+                  <option value="followup">Follow-up Date</option>
+                </select>
+                <div class="search-input-wrap" style="flex:1;min-width:220px;">
+                  <span class="search-icon">🔍</span>
+                  <input id="trash-search" class="form-control" type="text" data-i18n-ph="trashSearchPh" placeholder="ค้นหารหัส, ลูกค้า, หัวข้อ, ชื่อผู้ลบ..." />
+                </div>
+              </div>
+            </div>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th data-i18n="colTrashType">ประเภท</th>
+                    <th data-i18n="colTrashItem">รหัส &amp; รายละเอียด</th>
+                    <th data-i18n="colTrashDeletedBy">ผู้ลบข้อมูล</th>
+                    <th data-i18n="colTrashDeletedAt">วัน/เวลาที่ลบ</th>
+                    <th data-i18n="colActions">จัดการ</th>
+                  </tr>
+                </thead>
+                <tbody id="trash-tbody"></tbody>
+              </table>
+            </div>
           </div>
         </section>
 

@@ -948,70 +948,74 @@
     }
   }
 
-  /* ---------- Thai -> Japanese Translator & Meeting Notes View ---------- */
-  var TH_JA_GLOSSARY = [
-    ['ลูกค้าสนใจสินค้าใหม่', '顧客は新製品に興味を示している'],
-    ['ลูกค้าสนใจ', '顧客が興味を持っている製品'],
-    ['สนใจสินค้า', '関心製品'],
-    ['ขอใบเสนอราคา', '見積書を依頼'],
-    ['ใบเสนอราคา', '見積書'],
-    ['ส่งใบเสนอราคา', '見積書を送付する'],
-    ['นัดส่งตัวอย่าง', 'サンプル送付の予定'],
-    ['ส่งตัวอย่าง', 'サンプル送付'],
-    ['ตัวอย่าง', 'サンプル'],
-    ['นัดทดสอบ', 'テスト実施予定'],
-    ['ทดสอบหน้าเครื่อง', '実機テスト'],
-    ['ทดสอบ', 'テスト'],
-    ['ลดต้นทุน', 'コストダウン'],
-    ['ประหยัดต้นทุน', 'コスト削減'],
-    ['ราคาเดิม', '従来単価'],
-    ['ราคา', '価格・単価'],
-    ['ดอกสว่านคาร์ไบด์', '超硬ドリル'],
-    ['ดอกสว่าน', 'ドリル'],
-    ['เอนด์มิล', 'エンドミル'],
-    ['เม็ดมีดกลึง', '旋削インサート'],
-    ['เม็ดมีดกัด', 'フライスインサート'],
-    ['เม็ดมีด', 'インサート'],
-    ['ต๊าปเกลียว', 'タップ'],
-    ['ต๊าป', 'タップ'],
-    ['รีมเมอร์', 'リーマ'],
-    ['เหล็กหล่อ', '鋳鉄'],
-    ['สแตนเลส', 'ステンレス鋼'],
-    ['อลูมิเนียม', 'アルミ材'],
-    ['ปัญหา', '課題・問題点'],
-    ['บิ่น', 'チッピング'],
-    ['สึกหรอเร็ว', '摩耗が早い'],
-    ['สัปดาห์หน้า', '来週'],
-    ['เดือนหน้า', '来月'],
-    ['ด่วน', '至急'],
-    ['ติดตามผล', 'フォローアップ'],
-    ['ประชุม', '商談・打ち合わせ'],
-    ['ลูกค้า', '顧客'],
-    ['ฝ่ายจัดซื้อ', '購買部'],
-    ['วิศวกร', '技術担当'],
-    ['ผู้จัดการฝ่ายผลิต', '製造部長']
+  /* ---------- 3-Language Translator (TH <-> EN <-> JP) & Meeting Notes View ---------- */
+  var TRI_GLOSSARY = [
+    { th: 'ลูกค้าสนใจสินค้าใหม่', en: 'Customer is interested in new products', ja: '顧客は新製品に興味を示している' },
+    { th: 'ลูกค้าสนใจ', en: 'Customer is interested in', ja: '顧客が興味を持っている製品' },
+    { th: 'ขอใบเสนอราคา', en: 'Request quotation', ja: '見積書を依頼' },
+    { th: 'ส่งใบเสนอราคา', en: 'Send quotation', ja: '見積書を送付する' },
+    { th: 'ใบเสนอราคา', en: 'Quotation', ja: '見積書' },
+    { th: 'นัดส่งตัวอย่าง', en: 'Schedule sample delivery', ja: 'サンプル送付の予定' },
+    { th: 'ส่งตัวอย่าง', en: 'Send sample', ja: 'サンプル送付' },
+    { th: 'ตัวอย่าง', en: 'Sample', ja: 'サンプル' },
+    { th: 'นัดทดสอบ', en: 'Schedule machine trial', ja: 'テスト実施予定' },
+    { th: 'ทดสอบหน้าเครื่อง', en: 'On-machine trial test', ja: '実機テスト' },
+    { th: 'ทดสอบ', en: 'Test / Trial', ja: 'テスト' },
+    { th: 'ลดต้นทุน', en: 'Cost reduction (Cost Down)', ja: 'コストダウン' },
+    { th: 'ประหยัดต้นทุน', en: 'Cost saving', ja: 'コスト削減' },
+    { th: 'ราคาเดิม', en: 'Previous price', ja: '従来単価' },
+    { th: 'ดอกสว่านคาร์ไบด์', en: 'Solid Carbide Drill', ja: '超硬ドリル' },
+    { th: 'ดอกสว่าน', en: 'Drill', ja: 'ドリル' },
+    { th: 'เอนด์มิล', en: 'End Mill', ja: 'エンドミル' },
+    { th: 'เม็ดมีดกลึง', en: 'Turning Insert', ja: '旋削インサート' },
+    { th: 'เม็ดมีดกัด', en: 'Milling Insert', ja: 'フライスインサート' },
+    { th: 'เม็ดมีด', en: 'Insert', ja: 'インサート' },
+    { th: 'ต๊าปเกลียว', en: 'Thread Tap', ja: 'タップ' },
+    { th: 'รีมเมอร์', en: 'Reamer', ja: 'リーマ' },
+    { th: 'เหล็กหล่อ', en: 'Cast Iron', ja: '鋳鉄' },
+    { th: 'สแตนเลส', en: 'Stainless Steel', ja: 'ステンレス鋼' },
+    { th: 'อลูมิเนียม', en: 'Aluminum', ja: 'アルミ材' },
+    { th: 'บิ่น', en: 'Chipping', ja: 'チッピング' },
+    { th: 'สึกหรอเร็ว', en: 'Rapid wear', ja: '摩耗が早い' },
+    { th: 'สัปดาห์หน้า', en: 'Next week', ja: '来週' },
+    { th: 'เดือนหน้า', en: 'Next month', ja: '来月' },
+    { th: 'ด่วน', en: 'Urgent', ja: '至急' },
+    { th: 'ติดตามผล', en: 'Follow up', ja: 'フォローアップ' },
+    { th: 'ลูกค้า', en: 'Customer', ja: '顧客' }
   ];
 
-  function offlineGlossaryTranslateThToJa(text) {
+  function detectTextLang(text) {
+    var s = String(text || '');
+    if (/[\u0E00-\u0E7F]/.test(s)) return 'th';
+    if (/[\u3040-\u30FF\u4E00-\u9FAF]/.test(s)) return 'ja';
+    return 'en';
+  }
+
+  function offlineGlossaryTranslate(text, srcLang, dstLang) {
     var src = String(text || '').trim();
-    if (!src) return '';
+    if (!src || srcLang === dstLang) return src;
     var out = src;
-    TH_JA_GLOSSARY.forEach(function (pair) {
-      out = out.split(pair[0]).join(pair[1]);
+    TRI_GLOSSARY.forEach(function (row) {
+      var fromVal = row[srcLang];
+      var toVal = row[dstLang];
+      if (fromVal && toVal) {
+        out = out.split(fromVal).join(toVal);
+      }
     });
     return out;
   }
 
-  function translateThaiToJapanese(text) {
+  function translateTextPair(text, srcLang, dstLang) {
     var src = String(text || '').trim();
     if (!src) return Promise.resolve({ text: '', mode: 'empty' });
+    if (srcLang === dstLang) return Promise.resolve({ text: src, mode: 'same' });
     if (typeof window.fetch !== 'function') {
-      return Promise.resolve({ text: offlineGlossaryTranslateThToJa(src), mode: 'glossary' });
+      return Promise.resolve({ text: offlineGlossaryTranslate(src, srcLang, dstLang), mode: 'glossary' });
     }
 
     var controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
     var timer = controller ? setTimeout(function () { controller.abort(); }, 6000) : null;
-    var url = 'https://translate.googleapis.com/translate_a/single?client=gtx&sl=th&tl=ja&dt=t&q=' + encodeURIComponent(src);
+    var url = 'https://translate.googleapis.com/translate_a/single?client=gtx&sl=' + encodeURIComponent(srcLang) + '&tl=' + encodeURIComponent(dstLang) + '&dt=t&q=' + encodeURIComponent(src);
 
     return window.fetch(url, controller ? { signal: controller.signal } : {})
       .then(function (res) {
@@ -1030,7 +1034,7 @@
       })
       .catch(function () {
         if (timer) clearTimeout(timer);
-        var myMemoryUrl = 'https://api.mymemory.translated.net/get?q=' + encodeURIComponent(src.slice(0, 480)) + '&langpair=th|ja';
+        var myMemoryUrl = 'https://api.mymemory.translated.net/get?q=' + encodeURIComponent(src.slice(0, 480)) + '&langpair=' + encodeURIComponent(srcLang + '|' + dstLang);
         return window.fetch(myMemoryUrl)
           .then(function (r2) { return r2.ok ? r2.json() : null; })
           .then(function (j2) {
@@ -1038,17 +1042,73 @@
             if (txt2 && txt2.trim()) {
               return { text: txt2.trim(), mode: 'online' };
             }
-            return { text: offlineGlossaryTranslateThToJa(src), mode: 'glossary' };
+            return { text: offlineGlossaryTranslate(src, srcLang, dstLang), mode: 'glossary' };
           })
           .catch(function () {
-            return { text: offlineGlossaryTranslateThToJa(src), mode: 'glossary' };
+            return { text: offlineGlossaryTranslate(src, srcLang, dstLang), mode: 'glossary' };
           });
       });
+  }
+
+  function translateIntoThreeLanguages(thText, enText, jaText) {
+    var th = String(thText || '').trim();
+    var en = String(enText || '').trim();
+    var ja = String(jaText || '').trim();
+    var baseText = th || en || ja;
+    if (!baseText) return Promise.resolve({ th: '', en: '', ja: '', mode: 'empty' });
+    var srcLang = th ? 'th' : (en ? 'en' : 'ja');
+    if (srcLang === 'th' && detectTextLang(th) !== 'th') {
+      srcLang = detectTextLang(th);
+    }
+
+    return Promise.all([
+      srcLang === 'th' ? Promise.resolve({ text: th || baseText, mode: 'same' }) : translateTextPair(baseText, srcLang, 'th'),
+      srcLang === 'en' ? Promise.resolve({ text: en || baseText, mode: 'same' }) : translateTextPair(baseText, srcLang, 'en'),
+      srcLang === 'ja' ? Promise.resolve({ text: ja || baseText, mode: 'same' }) : translateTextPair(baseText, srcLang, 'ja')
+    ]).then(function (res) {
+      var usedGlossary = res.some(function (r) { return r.mode === 'glossary'; });
+      return {
+        th: th || res[0].text,
+        en: res[1].text || en,
+        ja: res[2].text || ja,
+        mode: usedGlossary ? 'glossary' : 'online'
+      };
+    });
   }
 
   function meetingStatusBadge(status) {
     var meta = (Data.MEETING_STATUS_META && Data.MEETING_STATUS_META[status]) || { css: 'status-in-progress' };
     return '<span class="badge ' + meta.css + '"><span class="badge-dot"></span>' + escHtml(status) + '</span>';
+  }
+
+  function renderNoteLanguageBlock(thText, enText, jaText, actTh, actEn, actJa, langMode) {
+    var mode = langMode || ui.meetingsNoteLang || 'th';
+    if (mode === 'all') {
+      return (
+        '<div class="mtg-tri-grid">' +
+          '<div class="mtg-note-block"><b>🇹🇭 ไทย:</b>\n' + escHtml(thText || '-') +
+            (actTh ? '\n\n<b>▶ Next:</b> ' + escHtml(actTh) : '') + '</div>' +
+          '<div class="mtg-note-block is-en"><b>🇬🇧 EN:</b>\n' + escHtml(enText || '-') +
+            (actEn ? '\n\n<b>▶ Next:</b> ' + escHtml(actEn) : '') + '</div>' +
+          '<div class="mtg-note-block is-ja"><b>🇯🇵 JP:</b>\n' + escHtml(jaText || '-') +
+            (actJa ? '\n\n<b>▶ 次回:</b> ' + escHtml(actJa) : '') + '</div>' +
+        '</div>'
+      );
+    }
+    if (mode === 'ja') {
+      return jaText
+        ? '<div class="mtg-note-block is-ja"><b>🇯🇵 日本語メモ:</b>\n' + escHtml(jaText) +
+            (actJa ? '\n\n<b>▶ 次のアクション:</b> ' + escHtml(actJa) : '') + '</div>'
+        : '<div class="mtg-note-block is-ja" style="color:#64748b;"><i>ยังไม่มีคำแปลญี่ปุ่น — กดปุ่ม "🌐 แปล 3 ภาษา" ด้านล่างได้เลย</i>\n\n' + escHtml(thText || enText || '-') + '</div>';
+    }
+    if (mode === 'en') {
+      return enText
+        ? '<div class="mtg-note-block is-en"><b>🇬🇧 English Notes:</b>\n' + escHtml(enText) +
+            (actEn ? '\n\n<b>▶ Next Action:</b> ' + escHtml(actEn) : '') + '</div>'
+        : '<div class="mtg-note-block is-en" style="color:#64748b;"><i>No English translation yet — click "🌐 Translate 3 Languages" below.</i>\n\n' + escHtml(thText || jaText || '-') + '</div>';
+    }
+    return '<div class="mtg-note-block">' + escHtml(thText || enText || jaText || '-') +
+      (actTh ? '\n\n<b>▶ ติดตามต่อ: </b>' + escHtml(actTh) : '') + '</div>';
   }
 
   function renderMeetingsView(meetings) {
@@ -1080,9 +1140,12 @@
         var prodStr = (m.interestedProducts || []).map(function (p) {
           return [p.name, p.category, p.note].join(' ');
         }).join(' ');
+        var fuStr = (m.followUps || []).map(function (f) {
+          return [f.date, f.attendees, f.notesTh, f.notesEn, f.notesJa, f.actionTh, f.actionEn, f.actionJa].join(' ');
+        }).join(' ');
         var hay = [
-          m.id, m.customerCompany, m.attendees, m.meetingTopic, m.meetingTopicJa,
-          prodStr, m.notesTh, m.notesJa, m.nextActionTh, m.nextActionJa, m.owner
+          m.id, m.customerCompany, m.attendees, m.meetingTopic, m.meetingTopicEn, m.meetingTopicJa,
+          prodStr, fuStr, m.notesTh, m.notesEn, m.notesJa, m.nextActionTh, m.nextActionEn, m.nextActionJa, m.owner
         ].join(' ').toLowerCase();
         if (hay.indexOf(q) === -1) return false;
       }
@@ -1105,8 +1168,8 @@
       var uniqueProds = Object.keys(prodMap).map(function (k) { return prodMap[k]; });
       if (filtered.length > 0 && (ui.meetingsCustomerFilter !== 'ALL' || uniqueProds.length > 0)) {
         var custLabel = ui.meetingsCustomerFilter !== 'ALL'
-          ? ('🏢 <b>' + escHtml(ui.meetingsCustomerFilter) + '</b> · ' + filtered.length + (isJa() ? '件の商談' : (isEn() ? ' meetings' : ' ครั้งที่ประชุม')))
-          : ('📊 ' + (isJa() ? '関心製品サマリー' : (isEn() ? 'Interested Products Summary' : 'สรุปสินค้าที่ลูกค้าสนใจทั้งหมด')) + ' (' + filtered.length + (isJa() ? '件' : (isEn() ? ' meetings' : ' ครั้ง')) + ')');
+          ? ('🏢 <b>' + escHtml(ui.meetingsCustomerFilter) + '</b> · ' + filtered.length + (isJa() ? '件の商談' : (isEn() ? ' projects' : ' โปรเจกต์/ประชุม')))
+          : ('📊 ' + (isJa() ? '関心製品サマリー' : (isEn() ? 'Interested Products Summary' : 'สรุปสินค้าที่ลูกค้าสนใจทั้งหมด')) + ' (' + filtered.length + (isJa() ? '件' : (isEn() ? ' items' : ' รายการ')) + ')');
         var resetCustBtn = ui.meetingsCustomerFilter !== 'ALL'
           ? ' <button type="button" class="btn btn-ghost btn-sm" id="mtg-clear-cust-btn" style="padding:2px 8px;">✕ ' + (isJa() ? '全顧客を表示' : (isEn() ? 'Show All Customers' : 'ดูทุกลูกค้า')) + '</button>'
           : '';
@@ -1133,42 +1196,66 @@
 
     listEl.innerHTML = filtered.map(function (m) {
       var prodsHtml = (m.interestedProducts && m.interestedProducts.length)
-        ? '<div class="mtg-prod-list">' + m.interestedProducts.map(function (p) {
+        ? '<div class="mtg-prod-list">' + m.interestedProducts.map(function (p, pIdx) {
+            var quickTrialBtn = canEdit
+              ? ' <button type="button" class="mtg-prod-trial-btn" data-send-trial-mtg="' + escHtml(m.id) + '" data-send-trial-prod="' + pIdx + '" title="' + escHtml(t('btnSendToTrial')) + '">🛠 Test</button>'
+              : '';
             return '<span class="mtg-prod-chip">📦 ' + escHtml(p.name) +
               (p.category ? ' <small>[' + escHtml(p.category) + ']</small>' : '') +
               (p.note ? ' <small>· ' + escHtml(p.note) + '</small>' : '') +
+              quickTrialBtn +
             '</span>';
           }).join('') + '</div>'
         : '<div style="font-size:12px;color:#94a3b8;">-</div>';
 
       var topicText = ui.meetingsNoteLang === 'ja'
         ? (m.meetingTopicJa || m.meetingTopic || '-')
-        : (ui.meetingsNoteLang === 'dual' && m.meetingTopicJa
-          ? ((m.meetingTopic || '-') + ' / ' + m.meetingTopicJa)
-          : (m.meetingTopic || '-'));
+        : (ui.meetingsNoteLang === 'en'
+          ? (m.meetingTopicEn || m.meetingTopic || '-')
+          : (ui.meetingsNoteLang === 'all'
+            ? [m.meetingTopic, m.meetingTopicEn, m.meetingTopicJa].filter(Boolean).join(' / ') || '-'
+            : (m.meetingTopic || '-')));
 
-      var noteBodyHtml = '';
-      if (ui.meetingsNoteLang === 'ja') {
-        noteBodyHtml = m.notesJa
-          ? '<div class="mtg-note-block is-ja"><b>🇯🇵 日本語メモ:</b>\n' + escHtml(m.notesJa) +
-              (m.nextActionJa ? '\n\n<b>▶ 次のアクション:</b> ' + escHtml(m.nextActionJa) : '') + '</div>'
-          : '<div class="mtg-note-block is-ja" style="color:#64748b;"><i>ยังไม่มีคำแปลญี่ปุ่น — กดปุ่ม "🇯🇵 แปลเป็นญี่ปุ่น" ด้านล่างได้เลย</i>\n\n' + escHtml(m.notesTh || '-') + '</div>';
-      } else if (ui.meetingsNoteLang === 'dual') {
-        noteBodyHtml =
-          '<div class="mtg-dual-grid">' +
-            '<div class="mtg-note-block"><b>🇹🇭 ภาษาไทย:</b>\n' + escHtml(m.notesTh || '-') +
-              (m.nextActionTh ? '\n\n<b>▶ Next:</b> ' + escHtml(m.nextActionTh) : '') + '</div>' +
-            '<div class="mtg-note-block is-ja"><b>🇯🇵 日本語:</b>\n' + escHtml(m.notesJa || '(ยังไม่ได้แปล — กดปุ่มแปลด้านล่าง)') +
-              (m.nextActionJa ? '\n\n<b>▶ 次回:</b> ' + escHtml(m.nextActionJa) : '') + '</div>' +
-          '</div>';
-      } else {
-        noteBodyHtml = '<div class="mtg-note-block">' + escHtml(m.notesTh || '-') +
-          (m.nextActionTh ? '\n\n<b>▶ ' + (isEn() ? 'Next Action: ' : 'ติดตามต่อ: ') + '</b>' + escHtml(m.nextActionTh) : '') + '</div>';
-      }
+      var noteBodyHtml = renderNoteLanguageBlock(
+        m.notesTh, m.notesEn, m.notesJa,
+        m.nextActionTh, m.nextActionEn, m.nextActionJa,
+        ui.meetingsNoteLang
+      );
+
+      var followUps = Array.isArray(m.followUps) ? m.followUps : [];
+      var followUpsHtml = followUps.length
+        ? '<div>' +
+            '<div style="font-size:11.5px;font-weight:700;color:#0369a1;margin-bottom:4px;">📅 Follow-up Timeline (' + followUps.length + ')</div>' +
+            '<div class="mtg-fu-timeline">' +
+              followUps.map(function (f) {
+                var delFuBtn = canEdit
+                  ? '<button type="button" class="btn btn-ghost btn-sm" style="padding:1px 6px;color:#be123c;" data-delete-followup="' + escHtml(m.id) + '" data-fu-id="' + escHtml(f.id) + '" title="ลบ Follow-up">×</button>'
+                  : '';
+                return (
+                  '<div class="mtg-fu-item">' +
+                    '<div class="mtg-fu-head">' +
+                      '<span>📅 ' + escHtml(f.date) + (f.time ? ' ' + escHtml(f.time) : '') + (f.attendees ? ' · 👤 ' + escHtml(f.attendees) : '') + '</span>' +
+                      delFuBtn +
+                    '</div>' +
+                    renderNoteLanguageBlock(f.notesTh, f.notesEn, f.notesJa, f.actionTh, f.actionEn, f.actionJa, ui.meetingsNoteLang) +
+                  '</div>'
+                );
+              }).join('') +
+            '</div>' +
+          '</div>'
+        : '';
+
+      var addFuBtn = canEdit
+        ? '<button type="button" class="btn btn-soft btn-sm" data-add-followup="' + escHtml(m.id) + '">' + escHtml(t('btnAddFollowup')) + '</button>'
+        : '';
+
+      var sendTrialBtn = canEdit
+        ? '<button type="button" class="btn btn-soft btn-sm" style="background:#e0f2fe;color:#0369a1;" data-send-trial-mtg="' + escHtml(m.id) + '">' + escHtml(t('btnSendToTrial')) + '</button>'
+        : '';
 
       var translateBtn = canEdit
         ? '<button type="button" class="btn btn-soft btn-sm" data-translate-meeting="' + escHtml(m.id) + '">' +
-            (m.notesJa ? '🇯🇵 อัปเดตคำแปล JP' : '🇯🇵 แปลเป็นญี่ปุ่น') +
+            ((m.notesJa && m.notesEn) ? '🌐 อัปเดต 3 ภาษา' : '🌐 แปล 3 ภาษา') +
           '</button>'
         : '';
 
@@ -1177,9 +1264,15 @@
           '<button type="button" class="btn btn-ghost btn-sm" style="color:#be123c;" data-delete-meeting="' + escHtml(m.id) + '">' + escHtml(t('deleteBtn')) + '</button>'
         : '';
 
-      var linkedTrialBtn = m.linkedTrialId && Store.getRecordById(m.linkedTrialId)
-        ? '<button type="button" class="btn btn-soft btn-sm mono" style="padding:2px 7px;font-size:11px;" data-open-drawer="' + escHtml(m.linkedTrialId) + '">🔗 ' + escHtml(m.linkedTrialId) + '</button>'
-        : '';
+      var trialIdList = [];
+      if (Array.isArray(m.linkedTrialIds) && m.linkedTrialIds.length) {
+        trialIdList = m.linkedTrialIds;
+      } else if (m.linkedTrialId) {
+        trialIdList = [m.linkedTrialId];
+      }
+      var linkedTrialsHtml = trialIdList.filter(function (tid) { return Store.getRecordById(tid); }).map(function (tid) {
+        return '<button type="button" class="btn btn-soft btn-sm mono" style="padding:2px 7px;font-size:11px;" data-open-drawer="' + escHtml(tid) + '">🔗 ' + escHtml(tid) + '</button>';
+      }).join(' ');
 
       return (
         '<article class="meeting-card">' +
@@ -1197,7 +1290,7 @@
               meetingStatusBadge(m.status) +
             '</div>' +
           '</div>' +
-          '<div style="font-size:13px;font-weight:700;color:#0c2340;">' + escHtml(topicText) + '</div>' +
+          '<div style="font-size:13.5px;font-weight:700;color:#0c2340;">' + escHtml(topicText) + '</div>' +
           '<div>' +
             '<div style="font-size:11.5px;font-weight:700;color:#486581;margin-bottom:5px;">' +
               (isJa() ? '関心製品・検討商品:' : (isEn() ? 'Interested Products:' : 'สินค้าที่ลูกค้าสนใจในการประชุมนี้:')) +
@@ -1205,12 +1298,15 @@
             prodsHtml +
           '</div>' +
           noteBodyHtml +
-          '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-top:auto;padding-top:6px;border-top:1px solid #f1f5f9;">' +
-            '<div style="display:flex;align-items:center;gap:6px;font-size:11.5px;color:#627d98;">' +
+          followUpsHtml +
+          '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-top:auto;padding-top:8px;border-top:1px solid #f1f5f9;">' +
+            '<div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:11.5px;color:#627d98;">' +
               '<span>✍️ ' + escHtml(m.owner || '-') + '</span>' +
-              linkedTrialBtn +
+              linkedTrialsHtml +
             '</div>' +
-            '<div class="row-actions">' +
+            '<div class="row-actions" style="flex-wrap:wrap;">' +
+              addFuBtn +
+              sendTrialBtn +
               translateBtn +
               editDelHtml +
             '</div>' +
@@ -1305,15 +1401,19 @@
       $('mtg-company').value = m.customerCompany || '';
       $('mtg-attendees').value = m.attendees || '';
       $('mtg-topic').value = m.meetingTopic || '';
+      if ($('mtg-topic-en')) $('mtg-topic-en').value = m.meetingTopicEn || '';
       $('mtg-topic-ja').value = m.meetingTopicJa || '';
       $('mtg-owner').value = m.owner || '';
       $('mtg-notes-th').value = m.notesTh || '';
+      if ($('mtg-notes-en')) $('mtg-notes-en').value = m.notesEn || '';
       $('mtg-notes-ja').value = m.notesJa || '';
       $('mtg-action-th').value = m.nextActionTh || '';
+      if ($('mtg-action-en')) $('mtg-action-en').value = m.nextActionEn || '';
       $('mtg-action-ja').value = m.nextActionJa || '';
       if (trialSel) trialSel.value = m.linkedTrialId || '';
       ui.modalMeetingProducts = (m.interestedProducts || []).slice();
       if ($('mtg-delete-btn')) $('mtg-delete-btn').classList.remove('hidden');
+      if ($('mtg-modal-send-trial-btn')) $('mtg-modal-send-trial-btn').classList.remove('hidden');
     } else {
       var user = Store.getCurrentUser();
       $('meeting-modal-title').textContent = t('mtgModalNew');
@@ -1327,10 +1427,69 @@
       $('mtg-owner').value = user ? user.name : '';
       ui.modalMeetingProducts = [];
       if ($('mtg-delete-btn')) $('mtg-delete-btn').classList.add('hidden');
+      if ($('mtg-modal-send-trial-btn')) $('mtg-modal-send-trial-btn').classList.add('hidden');
     }
 
     renderModalMeetingProducts();
     modal.classList.remove('hidden');
+  }
+
+  function openFollowupModal(meetingId) {
+    if (!canEditCurrentUser()) {
+      showToast(isEn() ? 'View-only account cannot add follow-ups' : 'บัญชีผู้ใช้งานทั่วไปไม่สามารถเพิ่มบันทึกติดตามได้', 'error');
+      return;
+    }
+    var m = typeof Store.getMeetingById === 'function' ? Store.getMeetingById(meetingId) : null;
+    if (!m) return;
+    var modal = $('followup-modal');
+    var form = $('followup-form');
+    if (!modal || !form) return;
+    form.reset();
+    $('fu-meeting-id').value = m.id;
+    $('fu-meeting-summary').textContent = m.id + ' · ' + m.customerCompany + (m.meetingTopic ? ' (' + m.meetingTopic + ')' : '');
+    $('fu-date').value = new Date().toISOString().slice(0, 10);
+    $('fu-time').value = '10:00';
+    $('fu-status').value = m.status || 'Open';
+    $('fu-attendees').value = m.attendees || '';
+    modal.classList.remove('hidden');
+  }
+
+  function openRecordModalFromMeeting(meetingId, prodIdx) {
+    if (!canEditCurrentUser()) {
+      showToast(isEn() ? 'View-only account cannot create trials' : 'บัญชีผู้ใช้งานทั่วไปไม่สามารถสร้างรายการทดสอบได้', 'error');
+      return;
+    }
+    var m = typeof Store.getMeetingById === 'function' ? Store.getMeetingById(meetingId) : null;
+    if (!m) return;
+    openRecordModal(null);
+
+    var prods = m.interestedProducts || [];
+    var idx = (typeof prodIdx === 'number' && !isNaN(prodIdx) && prods[prodIdx]) ? prodIdx : 0;
+    var chosen = prods[idx] || null;
+
+    if ($('rec-linked-meeting-id')) $('rec-linked-meeting-id').value = m.id;
+    $('rec-customer').value = m.customerCompany || '';
+    $('rec-date').value = new Date().toISOString().slice(0, 10);
+    $('rec-product').value = chosen ? chosen.name : (m.meetingTopic || '');
+    if (chosen && chosen.category && Data.CATEGORIES.indexOf(chosen.category) !== -1) {
+      $('rec-category').value = chosen.category;
+    }
+    $('rec-cutting-condition').value = (chosen && chosen.note) ? chosen.note : '';
+    $('rec-cust-toollife').value = 0;
+    $('rec-ach-toollife').value = 0;
+    $('rec-status').value = 'Pending';
+    $('rec-priority').value = 'High';
+    var noteSummary = [
+      'จาก Meeting ' + m.id + ' (' + m.meetingDate + ')',
+      m.meetingTopic || '',
+      m.notesTh || m.notesEn || ''
+    ].filter(Boolean).join(' · ');
+    $('rec-initial-note').value = noteSummary.slice(0, 220);
+
+    updateModalToolLifeAndCostPreview();
+    showToast(isEn()
+      ? 'Pre-filled trial from Meeting! Add condition & save.'
+      : 'ดึงข้อมูลจาก Meeting มาให้แล้วครับ ใส่ Condition เพิ่มเติมแล้วกดบันทึกได้เลย', 'info');
   }
 
   /* ---------- View: Audit Log ---------- */
@@ -1639,6 +1798,7 @@
       var rec = Store.getRecordById(recordId);
       if (!rec) return;
       $('record-modal-title').textContent = t('modalEditTitle') + ' ' + rec.id;
+      if ($('rec-linked-meeting-id')) $('rec-linked-meeting-id').value = rec.linkedMeetingId || '';
       $('rec-id').value = rec.id;
       $('rec-customer').value = rec.customer || '';
       $('rec-date').value = rec.testedAt || '';
@@ -1672,6 +1832,7 @@
       var user = Store.getCurrentUser();
       $('record-modal-title').textContent = t('modalNewTitle');
       $('rec-id').value = '';
+      if ($('rec-linked-meeting-id')) $('rec-linked-meeting-id').value = '';
       $('rec-date').value = new Date().toISOString().slice(0, 10);
       $('rec-tester').value = user ? user.name : '';
       $('rec-status').value = 'In Progress';
@@ -2209,6 +2370,7 @@
         var nextLang = btn.getAttribute('data-set-lang');
         I18n.setLang(nextLang);
         if (nextLang === 'ja') ui.meetingsNoteLang = 'ja';
+        else if (nextLang === 'en') ui.meetingsNoteLang = 'en';
         else if (nextLang === 'th') ui.meetingsNoteLang = 'th';
         applyLanguage();
       });
@@ -2324,6 +2486,7 @@
         closeModal('cost-modal');
         closeModal('visit-modal');
         closeModal('meeting-modal');
+        closeModal('followup-modal');
         closeModal('report-modal');
         closeModal('user-modal');
         closeDrawer();
@@ -2531,7 +2694,8 @@
         defectReason: $('rec-defect').value,
         images: ui.modalImages,
         checklist: checklist,
-        initialNote: $('rec-initial-note').value
+        initialNote: $('rec-initial-note').value,
+        linkedMeetingId: $('rec-linked-meeting-id') ? $('rec-linked-meeting-id').value : ''
       };
 
       try {
@@ -2540,7 +2704,12 @@
           showToast((isEn() ? 'Updated ' : 'อัปเดตรายการ ') + id, 'success');
         } else {
           var created = Store.createRecord(payload);
-          showToast((isEn() ? 'Created ' : 'บันทึกผลทดสอบ ') + created.id, 'success');
+          showToast(
+            payload.linkedMeetingId
+              ? ('สร้างรายการทดสอบ ' + created.id + ' และเชื่อมโยงกับ ' + payload.linkedMeetingId + ' แล้ว')
+              : ((isEn() ? 'Created ' : 'บันทึกผลทดสอบ ') + created.id),
+            'success'
+          );
         }
         closeModal('record-modal');
         renderCurrentView();
@@ -2638,29 +2807,45 @@
       $('mtg-auto-translate-btn').addEventListener('click', function () {
         var btn = $('mtg-auto-translate-btn');
         var topicTh = $('mtg-topic').value.trim();
+        var topicEn = $('mtg-topic-en') ? $('mtg-topic-en').value.trim() : '';
+        var topicJa = $('mtg-topic-ja').value.trim();
         var notesTh = $('mtg-notes-th').value.trim();
+        var notesEn = $('mtg-notes-en') ? $('mtg-notes-en').value.trim() : '';
+        var notesJa = $('mtg-notes-ja').value.trim();
         var actionTh = $('mtg-action-th').value.trim();
-        if (!topicTh && !notesTh && !actionTh) {
-          showToast('กรุณากรอกเนื้อหาภาษาไทยก่อนกดแปลภาษาครับ', 'info');
+        var actionEn = $('mtg-action-en') ? $('mtg-action-en').value.trim() : '';
+        var actionJa = $('mtg-action-ja').value.trim();
+
+        if (!topicTh && !topicEn && !topicJa && !notesTh && !notesEn && !notesJa && !actionTh && !actionEn && !actionJa) {
+          showToast('กรุณากรอกเนื้อหาอย่างน้อย 1 ภาษา (TH / EN / JP) ก่อนกดแปลครับ', 'info');
           return;
         }
         btn.disabled = true;
-        btn.textContent = '⏳ กำลังแปลเป็นญี่ปุ่น...';
+        btn.textContent = '⏳ กำลังแปล 3 ภาษา...';
         Promise.all([
-          translateThaiToJapanese(topicTh),
-          translateThaiToJapanese(notesTh),
-          translateThaiToJapanese(actionTh)
+          translateIntoThreeLanguages(topicTh, topicEn, topicJa),
+          translateIntoThreeLanguages(notesTh, notesEn, notesJa),
+          translateIntoThreeLanguages(actionTh, actionEn, actionJa)
         ]).then(function (results) {
           btn.disabled = false;
-          btn.textContent = '🇯🇵 แปลไทย → ญี่ปุ่นอัตโนมัติ';
-          if (results[0].text) $('mtg-topic-ja').value = results[0].text;
-          if (results[1].text) $('mtg-notes-ja').value = results[1].text;
-          if (results[2].text) $('mtg-action-ja').value = results[2].text;
+          btn.textContent = t('btnMtgAutoTranslate3');
+          if (results[0].th && !$('mtg-topic').value.trim()) $('mtg-topic').value = results[0].th;
+          if ($('mtg-topic-en') && results[0].en) $('mtg-topic-en').value = results[0].en;
+          if (results[0].ja) $('mtg-topic-ja').value = results[0].ja;
+
+          if (results[1].th && !$('mtg-notes-th').value.trim()) $('mtg-notes-th').value = results[1].th;
+          if ($('mtg-notes-en') && results[1].en) $('mtg-notes-en').value = results[1].en;
+          if (results[1].ja) $('mtg-notes-ja').value = results[1].ja;
+
+          if (results[2].th && !$('mtg-action-th').value.trim()) $('mtg-action-th').value = results[2].th;
+          if ($('mtg-action-en') && results[2].en) $('mtg-action-en').value = results[2].en;
+          if (results[2].ja) $('mtg-action-ja').value = results[2].ja;
+
           var usedGlossary = results.some(function (r) { return r.mode === 'glossary'; });
           showToast(
             usedGlossary
-              ? 'แปลเป็นญี่ปุ่นด้วยพจนานุกรมออฟไลน์เบื้องต้น (ตรวจแก้เพิ่มเติมได้)'
-              : 'แปลภาษาไทย → ญี่ปุ่นเรียบร้อยครับ (日本語へ翻訳完了)',
+              ? 'แปล 3 ภาษาด้วยพจนานุกรมออฟไลน์เบื้องต้น (ตรวจแก้เพิ่มเติมได้)'
+              : 'แปลครบ 3 ภาษา (TH / EN / JP) เรียบร้อยครับ',
             'success'
           );
         });
@@ -2669,39 +2854,45 @@
     if ($('mtg-translate-all-btn')) {
       $('mtg-translate-all-btn').addEventListener('click', function () {
         if (!canEditCurrentUser()) {
-          ui.meetingsNoteLang = 'ja';
+          ui.meetingsNoteLang = 'all';
           renderMeetingsView(Store.getMeetings());
-          showToast('สลับมุมมองเป็นภาษาญี่ปุ่น (日本語) แล้วครับ', 'info');
+          showToast('สลับมุมมองเป็น 3 ภาษา (TH/EN/JP) แล้วครับ', 'info');
           return;
         }
         var btn = $('mtg-translate-all-btn');
         var list = Store.getMeetings().filter(function (m) {
-          return (!m.notesJa && m.notesTh) || (!m.meetingTopicJa && m.meetingTopic);
+          return (!m.notesJa || !m.notesEn || !m.notesTh) || (m.meetingTopic && (!m.meetingTopicJa || !m.meetingTopicEn));
         });
         if (!list.length) {
-          ui.meetingsNoteLang = 'dual';
+          ui.meetingsNoteLang = 'all';
           renderMeetingsView(Store.getMeetings());
-          showToast('ทุกโน้ตมีคำแปลญี่ปุ่นครบแล้ว · แสดงแบบ TH+JP คู่กัน', 'success');
+          showToast('ทุกโน้ตมีคำแปล 3 ภาษาครบแล้ว · แสดงแบบ 3 ภาษา', 'success');
           return;
         }
         btn.disabled = true;
         Promise.all(list.map(function (m) {
           return Promise.all([
-            m.meetingTopic && !m.meetingTopicJa ? translateThaiToJapanese(m.meetingTopic) : Promise.resolve({ text: m.meetingTopicJa || '' }),
-            m.notesTh && !m.notesJa ? translateThaiToJapanese(m.notesTh) : Promise.resolve({ text: m.notesJa || '' }),
-            m.nextActionTh && !m.nextActionJa ? translateThaiToJapanese(m.nextActionTh) : Promise.resolve({ text: m.nextActionJa || '' })
+            translateIntoThreeLanguages(m.meetingTopic, m.meetingTopicEn, m.meetingTopicJa),
+            translateIntoThreeLanguages(m.notesTh, m.notesEn, m.notesJa),
+            translateIntoThreeLanguages(m.nextActionTh, m.nextActionEn, m.nextActionJa)
           ]).then(function (res) {
             Store.updateMeeting(m.id, {
-              meetingTopicJa: res[0].text,
-              notesJa: res[1].text,
-              nextActionJa: res[2].text
+              meetingTopic: m.meetingTopic || res[0].th,
+              meetingTopicEn: m.meetingTopicEn || res[0].en,
+              meetingTopicJa: m.meetingTopicJa || res[0].ja,
+              notesTh: m.notesTh || res[1].th,
+              notesEn: m.notesEn || res[1].en,
+              notesJa: m.notesJa || res[1].ja,
+              nextActionTh: m.nextActionTh || res[2].th,
+              nextActionEn: m.nextActionEn || res[2].en,
+              nextActionJa: m.nextActionJa || res[2].ja
             });
           });
         })).then(function () {
           btn.disabled = false;
-          ui.meetingsNoteLang = 'dual';
+          ui.meetingsNoteLang = 'all';
           renderMeetingsView(Store.getMeetings());
-          showToast('แปลโน้ตภาษาไทย → ญี่ปุ่นครบ ' + list.length + ' รายการแล้วครับ', 'success');
+          showToast('แปล 3 ภาษา (TH/EN/JP) ครบ ' + list.length + ' รายการแล้วครับ', 'success');
         }).catch(function (err) {
           btn.disabled = false;
           showToast(err.message, 'error');
@@ -2714,6 +2905,13 @@
         if ($('mtg-prod-name') && $('mtg-prod-name').value.trim()) {
           addProductTagFromModalInputs();
         }
+        var nTh = $('mtg-notes-th').value.trim();
+        var nEn = $('mtg-notes-en') ? $('mtg-notes-en').value.trim() : '';
+        var nJa = $('mtg-notes-ja').value.trim();
+        if (!nTh && !nEn && !nJa) {
+          showToast('กรุณากรอกบันทึกการประชุมอย่างน้อย 1 ภาษา (TH, EN หรือ JP)', 'error');
+          return;
+        }
         var id = $('mtg-id').value;
         var payload = {
           meetingDate: $('mtg-date').value,
@@ -2722,12 +2920,15 @@
           customerCompany: $('mtg-company').value,
           attendees: $('mtg-attendees').value,
           meetingTopic: $('mtg-topic').value,
+          meetingTopicEn: $('mtg-topic-en') ? $('mtg-topic-en').value : '',
           meetingTopicJa: $('mtg-topic-ja').value,
           owner: $('mtg-owner').value,
           interestedProducts: ui.modalMeetingProducts,
-          notesTh: $('mtg-notes-th').value,
-          notesJa: $('mtg-notes-ja').value,
+          notesTh: nTh,
+          notesEn: nEn,
+          notesJa: nJa,
           nextActionTh: $('mtg-action-th').value,
+          nextActionEn: $('mtg-action-en') ? $('mtg-action-en').value : '',
           nextActionJa: $('mtg-action-ja').value,
           linkedTrialId: $('mtg-linked-trial') ? $('mtg-linked-trial').value : ''
         };
@@ -2740,6 +2941,70 @@
             showToast((isEn() ? 'Saved meeting ' : 'บันทึกการประชุม ') + created.id, 'success');
           }
           closeModal('meeting-modal');
+          renderCurrentView();
+        } catch (err) {
+          showToast(err.message, 'error');
+        }
+      });
+    }
+    if ($('mtg-modal-send-trial-btn')) {
+      $('mtg-modal-send-trial-btn').addEventListener('click', function () {
+        var mid = $('mtg-id').value;
+        if (!mid) return;
+        closeModal('meeting-modal');
+        openRecordModalFromMeeting(mid, 0);
+      });
+    }
+    if ($('fu-auto-translate-btn')) {
+      $('fu-auto-translate-btn').addEventListener('click', function () {
+        var btn = $('fu-auto-translate-btn');
+        var nTh = $('fu-notes-th').value.trim();
+        var nEn = $('fu-notes-en').value.trim();
+        var nJa = $('fu-notes-ja').value.trim();
+        var aTh = $('fu-action-th').value.trim();
+        var aEn = $('fu-action-en').value.trim();
+        var aJa = $('fu-action-ja').value.trim();
+        if (!nTh && !nEn && !nJa && !aTh && !aEn && !aJa) {
+          showToast('กรุณากรอกรายละเอียด Follow-up อย่างน้อย 1 ภาษาครับ', 'info');
+          return;
+        }
+        btn.disabled = true;
+        btn.textContent = '⏳ กำลังแปล 3 ภาษา...';
+        Promise.all([
+          translateIntoThreeLanguages(nTh, nEn, nJa),
+          translateIntoThreeLanguages(aTh, aEn, aJa)
+        ]).then(function (res) {
+          btn.disabled = false;
+          btn.textContent = t('btnMtgAutoTranslate3');
+          if (res[0].th && !$('fu-notes-th').value.trim()) $('fu-notes-th').value = res[0].th;
+          if (res[0].en) $('fu-notes-en').value = res[0].en;
+          if (res[0].ja) $('fu-notes-ja').value = res[0].ja;
+          if (res[1].th && !$('fu-action-th').value.trim()) $('fu-action-th').value = res[1].th;
+          if (res[1].en) $('fu-action-en').value = res[1].en;
+          if (res[1].ja) $('fu-action-ja').value = res[1].ja;
+          showToast('แปล Follow-up ครบ 3 ภาษา (TH/EN/JP) แล้วครับ', 'success');
+        });
+      });
+    }
+    if ($('followup-form')) {
+      $('followup-form').addEventListener('submit', function (e) {
+        e.preventDefault();
+        var mid = $('fu-meeting-id').value;
+        try {
+          Store.addMeetingFollowUp(mid, {
+            date: $('fu-date').value,
+            time: $('fu-time').value,
+            status: $('fu-status').value,
+            attendees: $('fu-attendees').value,
+            notesTh: $('fu-notes-th').value,
+            notesEn: $('fu-notes-en').value,
+            notesJa: $('fu-notes-ja').value,
+            actionTh: $('fu-action-th').value,
+            actionEn: $('fu-action-en').value,
+            actionJa: $('fu-action-ja').value
+          });
+          closeModal('followup-modal');
+          showToast('เพิ่มวัน Follow-up ในโปรเจกต์เรียบร้อยครับ', 'success');
           renderCurrentView();
         } catch (err) {
           showToast(err.message, 'error');
@@ -2993,22 +3258,59 @@
         transMtgBtn.disabled = true;
         transMtgBtn.textContent = '⏳...';
         Promise.all([
-          translateThaiToJapanese(mtg.meetingTopic || ''),
-          translateThaiToJapanese(mtg.notesTh || ''),
-          translateThaiToJapanese(mtg.nextActionTh || '')
+          translateIntoThreeLanguages(mtg.meetingTopic, mtg.meetingTopicEn, mtg.meetingTopicJa),
+          translateIntoThreeLanguages(mtg.notesTh, mtg.notesEn, mtg.notesJa),
+          translateIntoThreeLanguages(mtg.nextActionTh, mtg.nextActionEn, mtg.nextActionJa)
         ]).then(function (res) {
           Store.updateMeeting(tMid, {
-            meetingTopicJa: res[0].text,
-            notesJa: res[1].text,
-            nextActionJa: res[2].text
+            meetingTopic: mtg.meetingTopic || res[0].th,
+            meetingTopicEn: mtg.meetingTopicEn || res[0].en,
+            meetingTopicJa: mtg.meetingTopicJa || res[0].ja,
+            notesTh: mtg.notesTh || res[1].th,
+            notesEn: mtg.notesEn || res[1].en,
+            notesJa: mtg.notesJa || res[1].ja,
+            nextActionTh: mtg.nextActionTh || res[2].th,
+            nextActionEn: mtg.nextActionEn || res[2].en,
+            nextActionJa: mtg.nextActionJa || res[2].ja
           });
-          if (ui.meetingsNoteLang === 'th') ui.meetingsNoteLang = 'dual';
+          if (ui.meetingsNoteLang === 'th') ui.meetingsNoteLang = 'all';
           renderMeetingsView(Store.getMeetings());
-          showToast('แปลเป็นภาษาญี่ปุ่นเรียบร้อยครับ (日本語翻訳完了)', 'success');
+          showToast('แปลครบ 3 ภาษา (TH / EN / JP) เรียบร้อยครับ', 'success');
         }).catch(function (err) {
           transMtgBtn.disabled = false;
           showToast(err.message, 'error');
         });
+        return;
+      }
+
+      var addFuBtn = e.target.closest('[data-add-followup]');
+      if (addFuBtn) {
+        openFollowupModal(addFuBtn.getAttribute('data-add-followup'));
+        return;
+      }
+
+      var delFuBtn = e.target.closest('[data-delete-followup]');
+      if (delFuBtn) {
+        var fuMid = delFuBtn.getAttribute('data-delete-followup');
+        var fuId = delFuBtn.getAttribute('data-fu-id');
+        if (window.confirm(isEn() ? 'Delete this follow-up entry?' : 'ยืนยันลบรายการ Follow-up นี้?')) {
+          try {
+            Store.deleteMeetingFollowUp(fuMid, fuId);
+            renderCurrentView();
+            showToast('ลบรายการ Follow-up แล้ว', 'info');
+          } catch (err) {
+            showToast(err.message, 'error');
+          }
+        }
+        return;
+      }
+
+      var sendTrialBtn = e.target.closest('[data-send-trial-mtg]');
+      if (sendTrialBtn) {
+        var sMid = sendTrialBtn.getAttribute('data-send-trial-mtg');
+        var sProdRaw = sendTrialBtn.getAttribute('data-send-trial-prod');
+        var sProdIdx = sProdRaw !== null ? parseInt(sProdRaw, 10) : 0;
+        openRecordModalFromMeeting(sMid, isNaN(sProdIdx) ? 0 : sProdIdx);
         return;
       }
 

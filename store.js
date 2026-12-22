@@ -418,9 +418,9 @@
     var actor = requireEditor();
     var customer = String(payload.customer || '').trim();
     var productName = String(payload.productName || '').trim();
-    var sku = String(payload.sku || '').trim();
-    if (!customer || !productName || !sku) {
-      throw new Error('กรุณาระบุชื่อลูกค้า ชื่อสินค้า (Drill/Tool) และรหัส SKU / Batch');
+    var sku = String(payload.sku || '').trim() || 'TBD';
+    if (!customer || !productName) {
+      throw new Error('กรุณาระบุชื่อลูกค้า และชื่อสินค้า (Drill/Tool)');
     }
 
     var checklistItems = Array.isArray(payload.checklist) && payload.checklist.length > 0
@@ -465,6 +465,7 @@
       tester: String(payload.tester || actor.name).trim(),
       testedAt: payload.testedAt || todayDate(),
       updatedAt: nowIso(),
+      linkedMeetingId: String(payload.linkedMeetingId || '').trim(),
       images: sanitizeImages(payload.images),
       checklist: checklistItems,
       notes: []
@@ -482,6 +483,20 @@
 
     var tl = getToolLifeAssessment(record);
     state.records.unshift(record);
+    if (record.linkedMeetingId && Array.isArray(state.meetings)) {
+      for (var mi = 0; mi < state.meetings.length; mi++) {
+        var mtg = state.meetings[mi];
+        if (mtg.id === record.linkedMeetingId) {
+          if (!Array.isArray(mtg.linkedTrialIds)) mtg.linkedTrialIds = mtg.linkedTrialId ? [mtg.linkedTrialId] : [];
+          if (mtg.linkedTrialIds.indexOf(record.id) === -1) mtg.linkedTrialIds.push(record.id);
+          if (!mtg.linkedTrialId) mtg.linkedTrialId = record.id;
+          if (mtg.status === 'Open' || mtg.status === 'Quoted') mtg.status = 'Trial';
+          mtg.updatedAt = nowIso();
+          pushCloud(function (mCopy) { return function () { return Cloud.upsertMeeting(mCopy); }; }(clone(mtg)));
+          break;
+        }
+      }
+    }
     appendAudit(
       actor,
       'CREATE_RECORD',
@@ -1341,6 +1356,29 @@
     }).filter(function (p) { return p.name; });
   }
 
+  function sanitizeFollowUps(list) {
+    if (!Array.isArray(list)) return [];
+    return list.filter(function (f) {
+      return f && (f.date || f.notesTh || f.notesEn || f.notesJa);
+    }).map(function (f, idx) {
+      return {
+        id: f.id || ('FU-' + Date.now().toString(36).toUpperCase() + '-' + idx),
+        date: String(f.date || todayDate()).trim(),
+        time: String(f.time || '').trim(),
+        attendees: String(f.attendees || '').trim(),
+        notesTh: String(f.notesTh || '').trim(),
+        notesEn: String(f.notesEn || '').trim(),
+        notesJa: String(f.notesJa || '').trim(),
+        actionTh: String(f.actionTh || '').trim(),
+        actionEn: String(f.actionEn || '').trim(),
+        actionJa: String(f.actionJa || '').trim(),
+        addedProducts: sanitizeInterestedProducts(f.addedProducts),
+        author: String(f.author || '').trim(),
+        createdAt: f.createdAt || nowIso()
+      };
+    });
+  }
+
   function getMeetings() {
     requireAuth();
     return clone(state.meetings || []);
@@ -1363,6 +1401,8 @@
       throw new Error('กรุณาระบุชื่อบริษัทลูกค้า และวันที่ประชุม');
     }
     if (!Array.isArray(state.meetings)) state.meetings = [];
+    var linkedId = String(payload.linkedTrialId || '').trim();
+    var linkedIds = Array.isArray(payload.linkedTrialIds) ? payload.linkedTrialIds.filter(Boolean) : (linkedId ? [linkedId] : []);
     var meeting = {
       id: nextMeetingId(),
       meetingDate: meetingDate,
@@ -1370,15 +1410,20 @@
       customerCompany: company,
       attendees: String(payload.attendees || '').trim(),
       meetingTopic: String(payload.meetingTopic || '').trim(),
+      meetingTopicEn: String(payload.meetingTopicEn || '').trim(),
       meetingTopicJa: String(payload.meetingTopicJa || '').trim(),
       interestedProducts: sanitizeInterestedProducts(payload.interestedProducts),
       notesTh: String(payload.notesTh || '').trim(),
+      notesEn: String(payload.notesEn || '').trim(),
       notesJa: String(payload.notesJa || '').trim(),
       nextActionTh: String(payload.nextActionTh || '').trim(),
+      nextActionEn: String(payload.nextActionEn || '').trim(),
       nextActionJa: String(payload.nextActionJa || '').trim(),
+      followUps: sanitizeFollowUps(payload.followUps),
       status: (global.QAData.MEETING_STATUS_META && global.QAData.MEETING_STATUS_META[payload.status]) ? payload.status : 'Open',
       owner: String(payload.owner || actor.name).trim(),
-      linkedTrialId: String(payload.linkedTrialId || '').trim(),
+      linkedTrialId: linkedId,
+      linkedTrialIds: linkedIds,
       recordKind: 'meeting',
       updatedAt: nowIso()
     };
@@ -1415,19 +1460,34 @@
     if (patch.meetingTime !== undefined) target.meetingTime = String(patch.meetingTime || '10:00').trim();
     if (patch.attendees !== undefined) target.attendees = String(patch.attendees).trim();
     if (patch.meetingTopic !== undefined) target.meetingTopic = String(patch.meetingTopic).trim();
+    if (patch.meetingTopicEn !== undefined) target.meetingTopicEn = String(patch.meetingTopicEn).trim();
     if (patch.meetingTopicJa !== undefined) target.meetingTopicJa = String(patch.meetingTopicJa).trim();
     if (Array.isArray(patch.interestedProducts)) {
       target.interestedProducts = sanitizeInterestedProducts(patch.interestedProducts);
     }
     if (patch.notesTh !== undefined) target.notesTh = String(patch.notesTh).trim();
+    if (patch.notesEn !== undefined) target.notesEn = String(patch.notesEn).trim();
     if (patch.notesJa !== undefined) target.notesJa = String(patch.notesJa).trim();
     if (patch.nextActionTh !== undefined) target.nextActionTh = String(patch.nextActionTh).trim();
+    if (patch.nextActionEn !== undefined) target.nextActionEn = String(patch.nextActionEn).trim();
     if (patch.nextActionJa !== undefined) target.nextActionJa = String(patch.nextActionJa).trim();
+    if (Array.isArray(patch.followUps)) {
+      target.followUps = sanitizeFollowUps(patch.followUps);
+    }
     if (patch.status && global.QAData.MEETING_STATUS_META && global.QAData.MEETING_STATUS_META[patch.status]) {
       target.status = patch.status;
     }
     if (patch.owner !== undefined) target.owner = String(patch.owner).trim() || target.owner;
-    if (patch.linkedTrialId !== undefined) target.linkedTrialId = String(patch.linkedTrialId).trim();
+    if (patch.linkedTrialId !== undefined) {
+      target.linkedTrialId = String(patch.linkedTrialId).trim();
+      if (!Array.isArray(target.linkedTrialIds)) target.linkedTrialIds = [];
+      if (target.linkedTrialId && target.linkedTrialIds.indexOf(target.linkedTrialId) === -1) {
+        target.linkedTrialIds.push(target.linkedTrialId);
+      }
+    }
+    if (Array.isArray(patch.linkedTrialIds)) {
+      target.linkedTrialIds = patch.linkedTrialIds.filter(Boolean);
+    }
     target.recordKind = 'meeting';
     target.updatedAt = nowIso();
 
@@ -1437,6 +1497,83 @@
       target.id,
       'อัปเดตบันทึกการประชุม ' + target.customerCompany + ' (' + target.meetingDate + ' · ' + target.status + ')'
     );
+    saveState();
+    pushCloud(function () { return Cloud.upsertMeeting(target); });
+    return clone(target);
+  }
+
+  function addMeetingFollowUp(meetingId, fuPayload) {
+    var actor = requireEditor();
+    var list = state.meetings || [];
+    var target = null;
+    for (var i = 0; i < list.length; i++) {
+      if (list[i].id === meetingId) {
+        target = list[i];
+        break;
+      }
+    }
+    if (!target) throw new Error('ไม่พบบันทึกการประชุม');
+    if (!Array.isArray(target.followUps)) target.followUps = [];
+
+    var addedProds = sanitizeInterestedProducts(fuPayload.addedProducts);
+    if (addedProds.length) {
+      if (!Array.isArray(target.interestedProducts)) target.interestedProducts = [];
+      addedProds.forEach(function (ap) {
+        var exists = target.interestedProducts.some(function (ep) {
+          return ep.name.toLowerCase() === ap.name.toLowerCase();
+        });
+        if (!exists) target.interestedProducts.push(ap);
+      });
+    }
+
+    var entry = {
+      id: 'FU-' + Date.now().toString(36).toUpperCase(),
+      date: String(fuPayload.date || todayDate()).trim(),
+      time: String(fuPayload.time || '').trim(),
+      attendees: String(fuPayload.attendees || '').trim(),
+      notesTh: String(fuPayload.notesTh || '').trim(),
+      notesEn: String(fuPayload.notesEn || '').trim(),
+      notesJa: String(fuPayload.notesJa || '').trim(),
+      actionTh: String(fuPayload.actionTh || '').trim(),
+      actionEn: String(fuPayload.actionEn || '').trim(),
+      actionJa: String(fuPayload.actionJa || '').trim(),
+      addedProducts: addedProds,
+      author: actor.name,
+      createdAt: nowIso()
+    };
+    if (!entry.notesTh && !entry.notesEn && !entry.notesJa) {
+      throw new Error('กรุณากรอกรายละเอียดการติดตามผลอย่างน้อย 1 ภาษา');
+    }
+
+    target.followUps.push(entry);
+    target.followUps.sort(function (a, b) {
+      return String(a.date + ' ' + a.time).localeCompare(String(b.date + ' ' + b.time));
+    });
+    if (fuPayload.status && global.QAData.MEETING_STATUS_META && global.QAData.MEETING_STATUS_META[fuPayload.status]) {
+      target.status = fuPayload.status;
+    }
+    target.updatedAt = nowIso();
+
+    appendAudit(actor, 'UPDATE_MEETING', target.id, 'เพิ่มวัน Follow-up ' + entry.date + ' สำหรับ ' + target.customerCompany);
+    saveState();
+    pushCloud(function () { return Cloud.upsertMeeting(target); });
+    return clone(target);
+  }
+
+  function deleteMeetingFollowUp(meetingId, fuId) {
+    var actor = requireEditor();
+    var list = state.meetings || [];
+    var target = null;
+    for (var i = 0; i < list.length; i++) {
+      if (list[i].id === meetingId) {
+        target = list[i];
+        break;
+      }
+    }
+    if (!target || !Array.isArray(target.followUps)) throw new Error('ไม่พบรายการ Follow-up');
+    target.followUps = target.followUps.filter(function (f) { return f.id !== fuId; });
+    target.updatedAt = nowIso();
+    appendAudit(actor, 'UPDATE_MEETING', target.id, 'ลบรายการ Follow-up ' + fuId);
     saveState();
     pushCloud(function () { return Cloud.upsertMeeting(target); });
     return clone(target);
@@ -1461,21 +1598,29 @@
     var actor = requireAuth();
     var list = state.meetings || [];
     var headers = [
-      'Meeting ID', 'Date', 'Time', 'Customer Company', 'Attendees',
-      'Topic (TH)', 'Topic (JP)', 'Interested Products',
-      'Meeting Notes (TH)', 'Meeting Notes (JP)',
-      'Next Action (TH)', 'Next Action (JP)', 'Status', 'Owner', 'Linked Trial'
+      'Meeting ID', 'Initial Date', 'Time', 'Customer Company', 'Attendees',
+      'Topic (TH)', 'Topic (EN)', 'Topic (JP)', 'Interested Products',
+      'Notes (TH)', 'Notes (EN)', 'Notes (JP)',
+      'Next Action (TH)', 'Next Action (EN)', 'Next Action (JP)',
+      'Follow-up Dates', 'Status', 'Owner', 'Linked Trials'
     ];
     var rows = [headers.join(',')];
     list.forEach(function (m) {
       var prodStr = (m.interestedProducts || []).map(function (p) {
         return p.name + (p.category ? ' [' + p.category + ']' : '') + (p.note ? ' (' + p.note + ')' : '');
       }).join(' | ');
+      var fuStr = (m.followUps || []).map(function (f) {
+        return f.date + ': ' + (f.notesTh || f.notesEn || f.notesJa || '');
+      }).join(' || ');
+      var trialsStr = (Array.isArray(m.linkedTrialIds) && m.linkedTrialIds.length)
+        ? m.linkedTrialIds.join(', ')
+        : (m.linkedTrialId || '');
       rows.push([
         m.id, m.meetingDate, m.meetingTime, m.customerCompany, m.attendees,
-        m.meetingTopic, m.meetingTopicJa || '', prodStr,
-        m.notesTh, m.notesJa || '',
-        m.nextActionTh, m.nextActionJa || '', m.status, m.owner, m.linkedTrialId || ''
+        m.meetingTopic, m.meetingTopicEn || '', m.meetingTopicJa || '', prodStr,
+        m.notesTh, m.notesEn || '', m.notesJa || '',
+        m.nextActionTh, m.nextActionEn || '', m.nextActionJa || '',
+        fuStr, m.status, m.owner, trialsStr
       ].map(escapeCsvCell).join(','));
     });
     appendAudit(actor, 'EXPORT_MEETINGS_CSV', 'MEETINGS', 'ส่งออกบันทึกการประชุม CSV (' + list.length + ' รายการ)');
@@ -1727,6 +1872,8 @@
     getMeetingById: getMeetingById,
     createMeeting: createMeeting,
     updateMeeting: updateMeeting,
+    addMeetingFollowUp: addMeetingFollowUp,
+    deleteMeetingFollowUp: deleteMeetingFollowUp,
     deleteMeeting: deleteMeeting,
     exportMeetingsCsv: exportMeetingsCsv,
     getUsers: getUsers,

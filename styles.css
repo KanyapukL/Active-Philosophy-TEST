@@ -20,30 +20,30 @@
   --brand-primary-hover: #000000;
   --brand-soft: #efefef;
 
-  --pass-text: #ffffff;
-  --pass-bg: #111111;
-  --pass-border: #111111;
-  --pass-solid: #111111;
+  --pass-text: #047857;
+  --pass-bg: #ecfdf5;
+  --pass-border: #a7f3d0;
+  --pass-solid: #10b981;
 
-  --fail-text: #111111;
-  --fail-bg: #f5f5f5;
-  --fail-border: #525252;
-  --fail-solid: #737373;
+  --fail-text: #be123c;
+  --fail-bg: #fff1f2;
+  --fail-border: #fecdd3;
+  --fail-solid: #f43f5e;
 
-  --progress-text: #262626;
-  --progress-bg: #efefef;
-  --progress-border: #a3a3a3;
-  --progress-solid: #525252;
+  --progress-text: #0369a1;
+  --progress-bg: #e0f2fe;
+  --progress-border: #7dd3fc;
+  --progress-solid: #0284c7;
 
-  --retest-text: #262626;
-  --retest-bg: #f5f5f5;
-  --retest-border: #8c8c8c;
-  --retest-solid: #a3a3a3;
+  --retest-text: #b45309;
+  --retest-bg: #fffbeb;
+  --retest-border: #fde68a;
+  --retest-solid: #f59e0b;
 
-  --pending-text: #525252;
-  --pending-bg: #f7f7f7;
-  --pending-border: #d4d4d4;
-  --pending-solid: #d4d4d4;
+  --pending-text: #475569;
+  --pending-bg: #f1f5f9;
+  --pending-border: #cbd5e1;
+  --pending-solid: #94a3b8;
 
   --sidebar-bg: #ffffff;
   --sidebar-text: #111111;
@@ -2181,41 +2181,18 @@ tbody tr:hover {
   box-shadow: none !important;
 }
 
-.priority-high { color: #ffffff !important; background: #111111 !important; border-color: #111111 !important; }
-.priority-medium { color: #111111 !important; background: #e5e5e5 !important; border-color: #a3a3a3 !important; }
-.priority-low { color: #525252 !important; background: #f5f5f5 !important; border-color: #d4d4d4 !important; }
-
 .role-admin { color: #ffffff !important; background: #111111 !important; border-color: #111111 !important; }
 .role-user, .role-staff { color: #111111 !important; background: #efefef !important; border-color: #bdbdbd !important; }
 .role-viewer { color: #525252 !important; background: #fafafa !important; border-color: #d4d4d4 !important; }
 
-.tl-achieved,
-.cost-save { color: #ffffff !important; background: #111111 !important; border-color: #111111 !important; }
-
-.tl-not-achieved,
-.cost-warn { color: #111111 !important; background: #f5f5f5 !important; border-color: #525252 !important; }
-
-.tl-testing,
-.time-save { color: #262626 !important; background: #efefef !important; border-color: #a3a3a3 !important; }
-
-.tl-none { color: #525252 !important; background: #fafafa !important; border-color: #d4d4d4 !important; }
-
 .cost-box,
 .mtg-ja-box,
-.save-cost-explain,
 .mtg-note-block,
 .mtg-note-block.is-en,
 .mtg-note-block.is-ja,
-.tl-preview-box,
-.offline-chip {
+.tl-preview-box {
   background: #fafafa !important;
   border-color: #d4d4d4 !important;
-  color: #111111 !important;
-}
-
-.save-cost-explain.is-warn {
-  background: #f2f2f2 !important;
-  border-color: #737373 !important;
   color: #111111 !important;
 }
 

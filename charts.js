@@ -136,7 +136,7 @@
       var basePct = Math.round((item.baseline / maxVal) * 100);
       var achPct = Math.round((item.achieved / maxVal) * 100);
       var st = item.assessment.state;
-      var achColor = st === 'achieved' ? '#111111' : (st === 'not_achieved' ? '#737373' : '#404040');
+      var achColor = st === 'achieved' ? '#10b981' : (st === 'not_achieved' ? '#f43f5e' : '#f59e0b');
       var badgeCls = st === 'achieved' ? 'tl-achieved' : (st === 'not_achieved' ? 'tl-not-achieved' : 'tl-testing');
       var ct = item.costTime;
       var costBadge = (ct && ct.hasPriceData)
@@ -160,7 +160,7 @@
           '<div class="tl-bars">' +
             '<div class="tl-bar-line">' +
               '<span class="tl-bar-label">' + (isEn ? 'Baseline' : 'เดิมลูกค้า') + '</span>' +
-              '<div class="tl-bar-track"><div class="tl-bar-fill" style="width:' + basePct + '%;background:#b0b0b0;"></div></div>' +
+              '<div class="tl-bar-track"><div class="tl-bar-fill" style="width:' + basePct + '%;background:#cbd5e1;"></div></div>' +
               '<span class="tl-bar-num">' + item.baseline.toLocaleString() + ' ' + escHtml(item.unit) + '</span>' +
             '</div>' +
             '<div class="tl-bar-line">' +

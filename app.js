@@ -291,22 +291,22 @@
     var st = Store.getCloudStatus();
     var en = isEn();
     if (st === 'connected') {
-      chip.style.background = '#f5f5f5';
-      chip.style.borderColor = '#111111';
-      chip.style.color = '#111111';
+      chip.style.background = '#ecfdf5';
+      chip.style.borderColor = '#a7f3d0';
+      chip.style.color = '#047857';
       txt.textContent = en ? 'Supabase Cloud Connected (Live Sync)' : 'เชื่อมต่อ Supabase Cloud แล้ว (ซิงก์ออนไลน์)';
     } else if (st === 'setup_needed') {
-      chip.style.background = '#f5f5f5';
-      chip.style.borderColor = '#737373';
-      chip.style.color = '#262626';
+      chip.style.background = '#fffbeb';
+      chip.style.borderColor = '#fde68a';
+      chip.style.color = '#b45309';
       txt.textContent = en ? 'Run SQL in Supabase to enable sync' : 'รอรัน SQL บน Supabase (ใช้ในเครื่องชั่วคราว)';
     } else if (st === 'syncing') {
-      chip.style.background = '#f5f5f5';
-      chip.style.borderColor = '#a3a3a3';
-      chip.style.color = '#111111';
+      chip.style.background = '#e0f2fe';
+      chip.style.borderColor = '#7dd3fc';
+      chip.style.color = '#0369a1';
       txt.textContent = en ? 'Syncing with Cloud...' : 'กำลังเชื่อมต่อ Supabase...';
     } else {
-      chip.style.background = '#fafafa';
+      chip.style.background = '#f5f5f5';
       chip.style.borderColor = '#d4d4d4';
       chip.style.color = '#525252';
       txt.textContent = en ? 'Offline Mode (Local Cache)' : 'โหมดออฟไลน์ (บันทึกในเครื่อง)';
@@ -510,19 +510,19 @@
         '<div class="kpi-foot">' + escHtml(t('kpiAvgScore')) + ' <b>' + analytics.avgScore + '/100</b></div>' +
       '</div>' +
       '<div class="kpi-card">' +
-        '<div class="kpi-label"><span>' + escHtml(t('kpiAchieved')) + '</span><span>🎯</span></div>' +
-        '<div class="kpi-value">' + analytics.toolLife.achievementRate + '%</div>' +
+        '<div class="kpi-label"><span>' + escHtml(t('kpiAchieved')) + '</span><span style="color:#047857;">🎯</span></div>' +
+        '<div class="kpi-value" style="color:#047857;">' + analytics.toolLife.achievementRate + '%</div>' +
         '<div class="kpi-foot">' + escHtml(t('kpiAchievedFoot')) + ' <b>' + analytics.toolLife.achieved + '/' + analytics.toolLife.evaluatedTotal + '</b> ' + escHtml(t('kpiCases')) + ' (' + escHtml(t('kpiAvgTarget')) + ' ' + analytics.toolLife.avgVsTargetPct + '%)</div>' +
       '</div>' +
       '<div class="kpi-card">' +
-        '<div class="kpi-label"><span>' + escHtml(t('kpiCostDown')) + '</span><span>💰</span></div>' +
-        '<div class="kpi-value">-' + analytics.costStats.avgCostDownPct + '%</div>' +
+        '<div class="kpi-label"><span>' + escHtml(t('kpiCostDown')) + '</span><span style="color:#047857;">💰</span></div>' +
+        '<div class="kpi-value" style="color:' + (analytics.costStats.avgCostDownPct >= 0 ? '#047857' : '#be123c') + ';">' + (analytics.costStats.avgCostDownPct >= 0 ? '-' : '+') + Math.abs(analytics.costStats.avgCostDownPct) + '%</div>' +
         '<div class="kpi-foot">' + escHtml(t('kpiCostDownFoot')) + ' <b>-' + analytics.costStats.avgTimeDownPct + '%</b> · ฿' + formatNum(analytics.costStats.totalMonthlySavings) + (en ? '/mo' : '/เดือน') + '</div>' +
       '</div>' +
       '<div class="kpi-card">' +
-        '<div class="kpi-label"><span>' + escHtml(t('kpiActive')) + '</span><span>◷</span></div>' +
-        '<div class="kpi-value">' + (activePending + failedAndRetest) + '</div>' +
-        '<div class="kpi-foot">Fail/Re-test <b>' + failedAndRetest + '</b> · ' + (en ? 'Active ' : 'กำลังทำ/รอ ') + '<b>' + activePending + '</b></div>' +
+        '<div class="kpi-label"><span>' + escHtml(t('kpiActive')) + '</span><span style="color:#b45309;">◷</span></div>' +
+        '<div class="kpi-value" style="color:#0369a1;">' + (activePending + failedAndRetest) + '</div>' +
+        '<div class="kpi-foot"><span style="color:#be123c;">Fail/Re-test <b>' + failedAndRetest + '</b></span> · ' + (en ? 'Active ' : 'กำลังทำ/รอ ') + '<b style="color:#b45309;">' + activePending + '</b></div>' +
       '</div>';
 
     if (typeof Store.getVisitAnalytics === 'function') {
@@ -668,7 +668,7 @@
         costSummaryHtml += '<div><span class="cost-pill ' + saveCls + '">Cost ' + sign + Math.abs(ct.costDownPct) + '%</span></div>';
         costSummaryHtml += '<div style="font-size:11.5px;color:#334e68;margin-top:2px;">' + (ct.moneySavedPerLife >= 0 ? (en ? 'Save ' : (isJa() ? '削減 ' : 'ประหยัด ')) : '+') + '฿' + formatNum(Math.abs(ct.moneySavedPerLife)) + '/pc</div>';
         if (ct.moneySavedPerMonth !== 0) {
-          costSummaryHtml += '<div style="font-size:11.5px;color:#111111;margin-top:1px;"><b>' + (ct.moneySavedPerMonth >= 0 ? (en ? 'Save ' : (isJa() ? '月間 ' : 'ประหยัด ')) : '+') + '฿' + formatNum(Math.abs(ct.moneySavedPerMonth)) + (en ? '/mo' : (isJa() ? '/月' : '/ด.')) + '</b></div>';
+          costSummaryHtml += '<div style="font-size:11.5px;color:' + (ct.moneySavedPerMonth >= 0 ? '#047857' : '#be123c') + ';margin-top:1px;"><b>' + (ct.moneySavedPerMonth >= 0 ? (en ? 'Save ' : (isJa() ? '月間 ' : 'ประหยัด ')) : '+') + '฿' + formatNum(Math.abs(ct.moneySavedPerMonth)) + (en ? '/mo' : (isJa() ? '/月' : '/ด.')) + '</b></div>';
         }
       } else {
         costSummaryHtml += '<div style="font-size:11.5px;color:#94a3b8;">' + (en ? 'No price set' : 'ยังไม่ระบุราคา') + '</div>';
@@ -707,7 +707,7 @@
           '<td class="product-cell">' +
             '<strong>' + escHtml(r.customer) + '</strong>' +
             '<span>' + escHtml(r.productName) + ' · <span class="mono">' + escHtml(r.sku) + '</span></span>' +
-            (r.defectReason ? '<div style="font-size:11.5px;color:#525252;margin-top:2px;">⚠ ' + escHtml(r.defectReason) + '</div>' : '') +
+            (r.defectReason ? '<div style="font-size:11.5px;color:#be123c;margin-top:2px;">⚠ ' + escHtml(r.defectReason) + '</div>' : '') +
           '</td>' +
           '<td>' +
             '<div style="font-size:12px;font-weight:600;color:#0c2340;">' + escHtml(r.workpieceMaterial || '-') + '</div>' +
@@ -1983,7 +1983,7 @@
           escHtml(t('moneySavedLabel')) + ': ' +
           '<b>฿' + formatNum(ct.moneySavedPerLife) + '</b> ' + (ja ? '/ 本 (1寿命)' : (en ? 'per pc (1 tool life)' : '/ ชิ้นทูล (1 Tool Life)')) +
           (ct.monthlyVolume > 0
-            ? ' · <b style="color:#111111;">฿' + formatNum(ct.moneySavedPerMonth) + (ja ? '/月' : (en ? '/month' : '/เดือน')) + '</b><span style="color:#525252;font-size:11.5px;">' + monthlyDetail + '</span>'
+            ? ' · <b style="color:' + (ct.moneySavedPerMonth >= 0 ? '#047857' : '#be123c') + ';">฿' + formatNum(ct.moneySavedPerMonth) + (ja ? '/月' : (en ? '/month' : '/เดือน')) + '</b><span style="color:#525252;font-size:11.5px;">' + monthlyDetail + '</span>'
             : '') +
         '</div>' +
         buildSaveCostExplanation(rec, ct)
@@ -2003,7 +2003,7 @@
           escHtml(t('timeSavedLabel')) + ': ' +
           '<b>' + ct.timeSavedPerUnitSec + 's</b>/unit · ' +
           '<b>' + ct.timeSavedPerLifeMin + ' ' + (ja ? '分' : (en ? 'min' : 'นาที')) + '</b> ' + (ja ? '/本' : (en ? 'per pc' : '/ชิ้นทูล')) +
-          (ct.monthlyVolume > 0 ? ' · <b style="color:#111111;">' + formatNum(ct.timeSavedPerMonthMin) + (ja ? ' 分/月' : (en ? ' min/mo' : ' นาที/เดือน')) + '</b>' : '') +
+          (ct.monthlyVolume > 0 ? ' · <b style="color:#0369a1;">' + formatNum(ct.timeSavedPerMonthMin) + (ja ? ' 分/月' : (en ? ' min/mo' : ' นาที/เดือน')) + '</b>' : '') +
         '</div>'
       );
     }
@@ -2478,7 +2478,7 @@
     var maxLife = Math.max(Number(rec.customerToolLife || 0), Number(rec.achievedToolLife || 0), 1);
     var baseW = Math.round((Number(rec.customerToolLife || 0) / maxLife) * 100);
     var achW = Math.round((Number(rec.achievedToolLife || 0) / maxLife) * 100);
-    var achColor = tl.state === 'achieved' ? '#111111' : (tl.state === 'not_achieved' ? '#737373' : '#404040');
+    var achColor = tl.state === 'achieved' ? '#10b981' : (tl.state === 'not_achieved' ? '#f43f5e' : '#f59e0b');
 
     var costSectionHtml = '';
     if (ct.hasPriceData || ct.hasTimeData) {
@@ -2492,20 +2492,20 @@
                   '<strong style="font-size:15px;">฿' + ct.custCostPerUnit.toFixed(2) + ' → ฿' + ct.ourCostPerUnit.toFixed(2) + ' / ' + escHtml(tl.unit) + '</strong>' +
                   '<div style="font-size:12px;color:#525252;margin-top:3px;">' + (en ? 'Tool Price: ฿' : 'ราคาทูล: ฿') + formatNum(rec.customerToolPrice) + ' → ฿' + formatNum(rec.ourToolPrice) + '</div>' +
                 '</div>' +
-                '<div class="report-stat-box" style="background:#f5f5f5;border-color:#d4d4d4;">' +
+                '<div class="report-stat-box" style="background:' + (ct.costDownPct >= 0 ? '#ecfdf5;border-color:#a7f3d0;' : '#fff1f2;border-color:#fecdd3;') + '">' +
                   '<span>' + (isJa() ? 'コストダウン (%)' : (en ? 'Cost Down (%)' : 'ลดต้นทุนได้ (%)')) + '</span>' +
-                  '<strong style="color:#111111;">' + (ct.costDownPct >= 0 ? '-' : '+') + Math.abs(ct.costDownPct) + '%</strong>' +
-                  '<div style="font-size:12px;color:#111111;margin-top:3px;">' +
+                  '<strong style="color:' + (ct.costDownPct >= 0 ? '#047857' : '#be123c') + ';">' + (ct.costDownPct >= 0 ? '-' : '+') + Math.abs(ct.costDownPct) + '%</strong>' +
+                  '<div style="font-size:12px;color:' + (ct.costDownPct >= 0 ? '#047857' : '#be123c') + ';margin-top:3px;">' +
                     (isJa() ? '削減 ฿' : (en ? 'Save ฿' : 'ประหยัด ฿')) + formatNum(ct.moneySavedPerLife) + '/pc' +
                     (ct.monthlyVolume > 0 ? ' · ฿' + formatNum(ct.moneySavedPerMonth) + (isJa() ? '/月' : (en ? '/mo' : '/เดือน')) : '') +
                   '</div>' +
                 '</div>'
               : '') +
             (ct.hasTimeData
-              ? '<div class="report-stat-box" style="background:#fafafa;border-color:#d4d4d4;">' +
+              ? '<div class="report-stat-box" style="background:#f0f9ff;border-color:#7dd3fc;">' +
                   '<span>' + (en ? 'Cycle Time Saved (%)' : 'ประหยัดเวลาผลิตได้ (%)') + '</span>' +
-                  '<strong style="color:#111111;">' + (ct.timeDownPct >= 0 ? '-' : '+') + Math.abs(ct.timeDownPct) + '%</strong>' +
-                  '<div style="font-size:12px;color:#262626;margin-top:3px;">' +
+                  '<strong style="color:#0369a1;">' + (ct.timeDownPct >= 0 ? '-' : '+') + Math.abs(ct.timeDownPct) + '%</strong>' +
+                  '<div style="font-size:12px;color:#0369a1;margin-top:3px;">' +
                     rec.customerCycleTimeSec + 's → ' + rec.ourCycleTimeSec + 's (' +
                     (ct.monthlyVolume > 0 ? formatNum(ct.timeSavedPerMonthMin) + (en ? ' min/mo' : ' นาที/เดือน') : ct.timeSavedPerLifeMin + (en ? ' min/pc' : ' นาที/ชิ้น')) + ')' +
                   '</div>' +

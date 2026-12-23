@@ -88,11 +88,11 @@
   }
 
   var STATUS_META = {
-    'Pass': { label: 'ผ่านเกณฑ์ (Pass)', labelEn: 'Pass', short: 'Pass', css: 'status-pass', color: '#111111' },
-    'Fail': { label: 'ไม่ผ่าน (Fail)', labelEn: 'Fail', short: 'Fail', css: 'status-fail', color: '#737373' },
-    'In Progress': { label: 'กำลังทดสอบ', labelEn: 'In Progress', short: 'In Progress', css: 'status-in-progress', color: '#404040' },
-    'Re-test': { label: 'รอทดสอบซ้ำ (Re-test)', labelEn: 'Re-test', short: 'Re-test', css: 'status-re-test', color: '#a3a3a3' },
-    'Pending': { label: 'รอตรวจสอบ', labelEn: 'Pending', short: 'Pending', css: 'status-pending', color: '#d4d4d4' }
+    'Pass': { label: 'ผ่านเกณฑ์ (Pass)', labelEn: 'Pass', short: 'Pass', css: 'status-pass', color: '#10b981' },
+    'Fail': { label: 'ไม่ผ่าน (Fail)', labelEn: 'Fail', short: 'Fail', css: 'status-fail', color: '#f43f5e' },
+    'In Progress': { label: 'กำลังทดสอบ', labelEn: 'In Progress', short: 'In Progress', css: 'status-in-progress', color: '#0284c7' },
+    'Re-test': { label: 'รอทดสอบซ้ำ (Re-test)', labelEn: 'Re-test', short: 'Re-test', css: 'status-re-test', color: '#f59e0b' },
+    'Pending': { label: 'รอตรวจสอบ', labelEn: 'Pending', short: 'Pending', css: 'status-pending', color: '#94a3b8' }
   };
 
   var PRIORITY_META = {
@@ -114,10 +114,10 @@
   ];
 
   var MEETING_STATUS_META = {
-    'Open': { label: 'ติดตามต่อ (Open)', labelEn: 'Open Follow-up', labelJa: 'フォロー中 (Open)', css: 'status-in-progress', color: '#404040' },
-    'Quoted': { label: 'เสนอราคาแล้ว (Quoted)', labelEn: 'Quoted', labelJa: '見積提出済 (Quoted)', css: 'status-re-test', color: '#737373' },
-    'Trial': { label: 'นัดส่งตัวอย่าง / เทส (Trial)', labelEn: 'Sample / Trial', labelJa: 'サンプル・テスト中 (Trial)', css: 'status-pending', color: '#262626' },
-    'Closed': { label: 'ปิดดีล / เสร็จสิ้น (Closed)', labelEn: 'Closed / Won', labelJa: '成約・完了 (Closed)', css: 'status-pass', color: '#111111' }
+    'Open': { label: 'ติดตามต่อ (Open)', labelEn: 'Open Follow-up', labelJa: 'フォロー中 (Open)', css: 'status-in-progress', color: '#0284c7' },
+    'Quoted': { label: 'เสนอราคาแล้ว (Quoted)', labelEn: 'Quoted', labelJa: '見積提出済 (Quoted)', css: 'status-re-test', color: '#f59e0b' },
+    'Trial': { label: 'นัดส่งตัวอย่าง / เทส (Trial)', labelEn: 'Sample / Trial', labelJa: 'サンプル・テスト中 (Trial)', css: 'status-pending', color: '#7c3aed' },
+    'Closed': { label: 'ปิดดีล / เสร็จสิ้น (Closed)', labelEn: 'Closed / Won', labelJa: '成約・完了 (Closed)', css: 'status-pass', color: '#10b981' }
   };
 
   var TEST_TYPES = [
@@ -136,10 +136,10 @@
   ];
 
   var VISIT_STATUS_META = {
-    'Scheduled': { label: 'นัดหมายแล้ว (Scheduled)', labelEn: 'Scheduled', css: 'status-in-progress', color: '#404040' },
-    'Completed': { label: 'เข้าพบแล้ว (Completed)', labelEn: 'Completed', css: 'status-pass', color: '#111111' },
-    'Follow-up': { label: 'ติดตามผล / นัดเทส (Follow-up)', labelEn: 'Follow-up', css: 'status-re-test', color: '#737373' },
-    'Cancelled': { label: 'ยกเลิก (Cancelled)', labelEn: 'Cancelled', css: 'status-fail', color: '#a3a3a3' }
+    'Scheduled': { label: 'นัดหมายแล้ว (Scheduled)', labelEn: 'Scheduled', css: 'status-in-progress', color: '#0284c7' },
+    'Completed': { label: 'เข้าพบแล้ว (Completed)', labelEn: 'Completed', css: 'status-pass', color: '#10b981' },
+    'Follow-up': { label: 'ติดตามผล / นัดเทส (Follow-up)', labelEn: 'Follow-up', css: 'status-re-test', color: '#f59e0b' },
+    'Cancelled': { label: 'ยกเลิก (Cancelled)', labelEn: 'Cancelled', css: 'status-fail', color: '#f43f5e' }
   };
 
   function createSeedState() {
